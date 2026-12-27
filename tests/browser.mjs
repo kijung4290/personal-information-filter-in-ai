@@ -1,13 +1,23 @@
 // 시험용 크롬: 임시 프로필로 띄우고 DevTools 명령을 주고받는다. 페이지의 모든 요청을 가로채 밖으로 나가지 않게 한다.
+import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function until(fn, what, ms = 6000) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(40)) { const v = await fn(); if (v) return v; }
   throw new Error('시간 초과: ' + what);
 }
+function findChrome() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  const candidates = process.platform === 'win32'
+    ? ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe']
+    : process.platform === 'darwin'
+      ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']
+      : ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+  return candidates.find((p) => fs.existsSync(p)) ?? candidates[0];
+}
 export function launch(profile, args = []) {
-  const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',
-    ['--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, ...args, 'about:blank'],
+  const chrome = spawn(findChrome(),
+    ['--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', '--no-first-run', '--no-default-browser-check', ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage'] : []), `--user-data-dir=${profile}`, ...args, 'about:blank'],
     { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
   let next = 0, rest = ''; const waiting = new Map(), listeners = new Map();
   chrome.stdio[4].setEncoding('utf8').on('data', (d) => {

@@ -58,7 +58,9 @@
     ['card', /(?<!\d)(?:(?:2[2-7]|[3-69]\d)\d{14}|3[47]\d{13})(?!\d)/g, luhn],
     ['id', /여권\s?(?:번호)?\s*(?:는|은)?\s*:?\s*(?<v>[MSRGD]\d{8}|[MSRGD]\d{3}[A-Z]\d{4})(?![A-Z0-9])/gi],
     ['id', /(?<![\d-])(?:1[1-9]|2[0-8]|서울|부산|대구|인천|광주|대전|울산|경기|강원|충북|충남|전북|전남|경북|경남|제주)-\d{2}-\d{6}-\d{2}(?![\d-])/g],
-    ['secret', /(?<![\w-])(?:sk-[\w-]{16,}|AIza[\w-]{20,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|xox[abp]-[\w-]{10,}|Bearer\s+[\w.-]{20,})/g],
+    ['secret', /(?<![\w-])(?:sk-[\w-]{16,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|AIza[\w-]{20,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|glpat-[\w-]{16,}|AKIA[0-9A-Z]{16}|xox[abp]-[\w-]{10,}|xapp-[\w-]{10,}|(?:npm|hf|gsk)_[A-Za-z0-9]{20,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|Bearer\s+[\w.-]{20,})/g],
+    ['secret', /-----BEGIN (?:(?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY)-----/g],
+    ['secret', /(?:API\s?키|액세스\s?키|시크릿\s?키|인증\s?토큰|액세스\s?토큰)\s*(?:는|은)?\s*[:=]\s*(?<v>[!-+\--~]{8,80})/gi],
     ['secret', /(?:비밀번호|비번|패스워드)\s*(?:는|은)?\s*[:=]\s*(?<v>[!-+\--~]{4,40})/g],
     // 콜론이 없거나 영어면 설명글·코드와 헷갈리므로 숫자가 섞인 값만 본다
     ['secret', /(?:비밀번호|비번|패스워드)(?:는|은|가|이)?\s+(?!(?:sha|md5|aes|rsa|base64|pbkdf2|argon2|utf|http))(?<v>(?=[!-~]*\d)(?=[!-~]*[a-z])[!-+\--~]{4,40})/gi],
@@ -180,7 +182,7 @@
   const BARE_RULE = new RegExp(String.raw`(?<![가-힣A-Za-z])([${COMMON}](?:하늘|아름|보람|슬기|한솔|한별|다솜|길동|분이)|(?:[김박최윤황류곽홍송허백민엄][${MIDDLE}][${LAST}])|(?:[${COMMON}][${MIDDLE}](?:(?![은이만인기하한원])[${LAST}]|[은이만인기하한원](?! ?[가-힣])|[은이만인기하한원](?=(?:은|는|이|가|을|를|의|과|와|도|에게|께서) ))))${JOSA}`, 'g');
 
   // ── 민감정보(개인정보 보호법 제23조와 복지 현장에서 조심하는 내용). 누구인지 알 수 있는 정보와 함께 있을 때만 알린다.
-  const SENSITIVE = /치매|알츠하이머|파킨슨|조현병|우울증|조울증|양극성\s?장애|공황장애|불안장애|자폐|(?:지적|발달|정신|지체|시각|청각|뇌병변|신장)\s?장애|뇌전증|항암|암\s?진단|당뇨|에이즈|HIV|결핵|간염|(?:알코올|도박|약물)\s?(?:중독|의존)|정신과|진단명|장애\s?(?:등급|정도)|자해|자살|성폭력|성폭행|가정폭력|(?:아동|노인|장애인)?\s?학대|전과(?=[가-힣]?(?:\s|$))|범죄경력|교도소|출소|보호관찰|노동조합|당원|성소수자|성적\s?지향|임신|낙태|유전\s?질환|기초생활\s?수급|차상위/g;
+  const SENSITIVE = /치매|알츠하이머|파킨슨|조현병|우울증|조울증|양극성\s?장애|공황장애|불안장애|자폐|(?:지적|발달|정신|지체|시각|청각|뇌병변|신장)\s?장애|뇌전증|뇌졸중|뇌경색|심근경색|혈액투석|투석|항암|암\s?진단|당뇨|에이즈|HIV|결핵|간염|(?:알코올|알콜|도박|약물)\s?(?:중독|의존)|정신과|진단명|장애\s?(?:등급|정도)|장기요양\s?\d?등급|노인장기요양|자해|자살|성폭력|성폭행|가정폭력|(?:아동|노인|장애인)?\s?학대|전과(?=[가-힣]?(?:\s|$))|범죄경력|교도소|출소|보호관찰|노동조합|당원|성소수자|성적\s?지향|임신|낙태|유전\s?질환|기초생활\s?수급|기초수급|차상위|생계급여|의료급여|주거급여|긴급복지|가정위탁|개인회생|파산/g;
 
   /**
    * @param {string} source 검사할 글
@@ -248,5 +250,21 @@
     return book.get(key);
   }
 
-  globalThis.PromptShieldDetector = { TYPES, detect, tagFor, clean };
+  /** 가린 표시([이름1] 등)를 탭 메모리 대응표(book)를 이용해 원문으로 되돌린다. */
+  function unmask(text, book) {
+    if (!text || !book?.size) return { text, count: 0 };
+    const reverse = new Map();
+    for (const [key, tag] of book.entries()) {
+      const colon = key.indexOf(':');
+      if (colon > 0 && !reverse.has(tag)) reverse.set(tag, key.slice(colon + 1));
+    }
+    if (!reverse.size) return { text, count: 0 };
+    const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp([...reverse.keys()].sort((a, b) => b.length - a.length).map(esc).join('|'), 'g');
+    let count = 0;
+    const restored = text.replace(re, (m) => { count++; return reverse.get(m); });
+    return { text: restored, count };
+  }
+
+  globalThis.PromptShieldDetector = { TYPES, detect, tagFor, unmask, clean };
 })();

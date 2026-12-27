@@ -5,7 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import '../extension/detector.js';
 import '../extension/hash.js';
-const { detect, tagFor } = globalThis.PromptShieldDetector;
+const { detect, tagFor, unmask } = globalThis.PromptShieldDetector;
 const types = (text, o) => detect(text, o).map((s) => `${s.type}:${s.value}`);
 let failed = 0;
 const test = (name, fn) => { try { fn(); console.log('통과', name); } catch (e) { failed++; console.log('실패', name, '\n   ', e.message.split('\n').slice(0, 12).join('\n    ')); } };
@@ -20,6 +20,10 @@ const hit = {
   '4111-1111-1111-1111': 'card', '4111111111111111': 'card',
   '여권번호 M12345678': 'id', '면허 11-22-333333-44': 'id',
   'sk-ant-api03-abcdefghijklmnop': 'secret', '비밀번호: qwer1234!': 'secret',
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U': 'secret',
+  '-----BEGIN RSA PRIVATE KEY-----': 'secret',
+  'sk_live_51AbCdEfGhIjKlMnOpQr': 'secret',
+  'API 키: live_token_12345678': 'secret',
   '2223-0031-2200-3222': 'card', '2223003122003222': 'card', '378282246310005': 'card', '3782 822463 10005': 'card',
   '여권번호: m12345678': 'id', '여권번호는 M12345678': 'id', '여권 번호 m123a4567': 'id',
   '비밀번호는 abcd1234 입니다': 'secret', 'password: hunter2': 'secret', '"password": "hunter22"': 'secret', '비번 = asdfqwer': 'secret',
@@ -32,7 +36,7 @@ const hit = {
 for (const [text, type] of Object.entries(hit)) test(`찾음 ${type}: ${text}`, () => assert.ok(detect(text).some((s) => s.type === type), JSON.stringify(types(text))));
 const miss = [
   '2026-12-24 회의록을 정리해 주세요', '예산은 1,234,567원이고 집행률은 45.6%입니다', '1588-1234로 전화하면 됩니다', '010-****-5678', '김○○ 어르신', '성명: 김*수',
-  '신규 이용자 모집 안내문을 써 주세요', '고객님께 보낼 문자', '치매 어르신 프로그램을 추천해 주세요', '모든 학생이 참여할 수 있게', '장애 아동 지원 대상자 선정 기준',
+  '신규 이용자 모집 안내문을 써 주세요', '고객님께 보낼 문자', '치매 어르신 프로그램을 추천해 주세요', '장기요양 3등급 신청 절차를 알려 주세요', '모든 학생이 참여할 수 있게', '장애 아동 지원 대상자 선정 기준',
   '어머님과 아버님께 드리는 글', '선생님, 안녕하세요', '하나님의 은혜', '여러분 안녕하세요', '앞으로 3주 동안', '추가로 2, 3번을 고쳐 주세요', '버전 1.2.3.4', '안정성과 유연성이 좋다', '이용자는 지원자와 소비자를 구분한다',
   '우리나라의 사회복지사는 몇 명인가요?', '사용자가 이미지를 올리면', '전화번호 정규식을 알려줘', '3동 건물', '주소를 입력하세요', '이메일 형식은 name@domain 입니다', '1712101234.567',
   '2600 2700 2800 2900', '3000 4000 5000 6000', '비밀번호는 SHA256으로 암호화해 주세요', '비밀번호는 2026년에 바꿨다', 'password: string;', '비밀번호는 어떻게 바꾸나요?', '여권 M 사이즈',
@@ -65,6 +69,7 @@ test('성을 뺀 이름도 같은 사람으로', () => {
 });
 test('민감정보는 사람을 알 수 있을 때만', () => {
   assert.deepEqual(types('김민수 씨는 치매가 있다'), ['name:김민수', 'sensitive:치매']);
+  assert.deepEqual(types('박영희 어르신은 장기요양 3등급이며 의료급여 수급 중이다'), ['name:박영희', 'sensitive:장기요양 3등급', 'sensitive:의료급여']);
   assert.deepEqual(types('치매 예방 수칙'), []);
   assert.deepEqual(types('치매 예방 수칙', { sensitiveAlone: true }), ['sensitive:치매']);
 });
@@ -78,6 +83,13 @@ test('같은 값은 같은 표시, 번호는 이어 감', () => {
   assert.deepEqual(tag('김민수 씨와 박영희 씨, 김민수 씨'), ['[이름1]', '[이름2]', '[이름1]']);
   assert.deepEqual(tag('박영희 씨와 최서연 씨'), ['[이름2]', '[이름3]']);
   assert.deepEqual(detect('[이름1]과 [이름2]는 [전화번호1]로 연락'), []);
+});
+test('가린 글을 대응표로 원문 복원', () => {
+  const book = new Map();
+  for (const s of detect('김민수 씨(010-2345-6789)와 보호자 박영희 씨')) tagFor(s, book);
+  const reply = '[이름1] 어르신 돌봄 계획: [이름2] 보호자([전화번호1])와 주 1회 통화, [이름1] 댁 방문.';
+  assert.deepEqual(unmask(reply, book), { text: '김민수 어르신 돌봄 계획: 박영희 보호자(010-2345-6789)와 주 1회 통화, 김민수 댁 방문.', count: 4 });
+  assert.deepEqual(unmask('태그가 없는 일반 답변', book), { text: '태그가 없는 일반 답변', count: 0 });
 });
 test('보이지 않는 글자가 끼어도 찾고, 원래 위치를 돌려줌', () => {
   for (const [text, value] of [['번호 900101\u200b-1234567 끝', '900101\u200b-1234567'], ['\ufeff010\u200b-1234-\u20605678', '010\u200b-1234-\u20605678'], ['김\u00ad민수 씨', '김\u00ad민수']]) {

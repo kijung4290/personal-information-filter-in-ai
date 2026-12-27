@@ -6,27 +6,147 @@
   <title>프롬프트 쉴드 설정</title>
   <link rel="stylesheet" href="popup.css">
 </head>
-<body>
-  <main>
-    <h1>프롬프트 쉴드</h1>
-    <p>Claude·ChatGPT·Gemini에 보내기 전에 이 PC 안에서 검사합니다. 입력한 글은 저장하거나 전송하지 않습니다.</p>
-    <fieldset id="types"><legend>찾을 정보</legend></fieldset>
-    <fieldset>
-      <legend>막는 방식</legend>
-      <label><input type="checkbox" id="allowSend"> 확인 창에 '그대로 보내기' 보이기</label>
-      <small>주민번호·카드번호·신분증번호·비밀키에는 언제나 보이지 않습니다.</small>
-      <label><input type="checkbox" id="sensitiveAlone"> 치매·장애 같은 민감정보는 이름이 없어도 알리기</label>
-    </fieldset>
-    <label class="field" for="custom">꼭 막을 말 <small>한 줄에 하나 (기관명, 사업명, 별칭 등)</small></label>
-    <textarea id="custom" rows="3"></textarea>
-    <form id="exception">
-      <label class="field" for="word">검사하지 않을 말 <small>기관 대표번호 등</small></label>
-      <div class="row"><input id="word" autocomplete="off"><button id="add">추가</button><button id="drop" type="button">빼기</button></div>
-      <p><small><span id="count">0</span>개 등록됨. 원문을 저장하지 않으므로 목록을 볼 수 없습니다. 빼려면 같은 말을 적고 ‘빼기’를 누르세요.</small> <button id="clear" type="button">모두 지우기</button></p>
-    </form>
-    <p><small>등록한 말은 암호화해 이 PC의 크롬에만 저장하고, 계정으로 동기화하지 않습니다.</small></p>
-    <button id="reset" type="button" hidden>등록한 말을 비우고 다시 시작</button>
+<body class="pj">
+  <main class="shell">
+    <header class="hero clay-surface">
+      <div class="hero-left">
+        <span class="shield-emblem" aria-hidden="true"></span>
+        <div class="hero-copy">
+          <div class="hero-title-row">
+            <h1>프롬프트 쉴드</h1>
+            <span class="badge badge-green num" id="activeSummary">12/12 보호</span>
+          </div>
+          <p class="hero-sub">Claude · ChatGPT · Gemini 로컬 검사</p>
+        </div>
+      </div>
+      <button id="themeToggle" type="button" class="btn btn-secondary btn-icon" title="낮/밤 모드 전환" aria-label="낮/밤 모드 전환">자동</button>
+    </header>
+
+    <nav class="segmented clay-sunken" role="tablist" aria-label="설정 메뉴">
+      <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-tab="protect">보호 설정</button>
+      <button type="button" class="seg-btn" role="tab" aria-selected="false" data-tab="words">단어 관리</button>
+      <button type="button" class="seg-btn" role="tab" aria-selected="false" data-tab="sandbox">미리 시험</button>
+    </nav>
+
+    <section class="tab-panel" data-panel="protect">
+      <div class="card clay-surface">
+        <div class="card-head">
+          <h2>찾을 정보</h2>
+          <div class="mini-actions">
+            <button id="presetAll" type="button" class="chip-btn">모두 켜기</button>
+            <button id="presetHard" type="button" class="chip-btn">고위험만</button>
+          </div>
+        </div>
+        <fieldset id="types" class="types-grid"><legend class="sr-only">찾을 정보</legend></fieldset>
+        <p class="hint"><span class="hard-dot" aria-hidden="true"></span> 표시 항목은 확인 창에서 ‘그대로 보내기’를 항상 막습니다.</p>
+      </div>
+
+      <div class="card clay-surface">
+        <div class="card-head">
+          <h2>막는 방식</h2>
+        </div>
+        <div class="switch-list">
+          <label class="control-row">
+            <span class="control-copy">
+              <strong>확인 창에 ‘그대로 보내기’ 보이기</strong>
+              <small>주민번호·카드번호·신분증번호·비밀키에는 언제나 보이지 않습니다.</small>
+            </span>
+            <span class="clay-switch">
+              <input type="checkbox" id="allowSend">
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+            </span>
+          </label>
+          <label class="control-row">
+            <span class="control-copy">
+              <strong>민감정보는 이름이 없어도 알리기</strong>
+              <small>치매·장애·장기요양 등급 등 단독 언급도 전송 전에 알립니다.</small>
+            </span>
+            <span class="clay-switch">
+              <input type="checkbox" id="sensitiveAlone">
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+            </span>
+          </label>
+          <label class="control-row">
+            <span class="control-copy">
+              <strong>AI 화면에 플로팅 쉴드·복원기 표시</strong>
+              <small>입력 중 실시간 감지와 AI 답변 원문 복원 패널을 띄웁니다.</small>
+            </span>
+            <span class="clay-switch">
+              <input type="checkbox" id="showBadge">
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+            </span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" data-panel="words" hidden>
+      <div class="card clay-surface">
+        <div class="card-head">
+          <label class="card-label" for="custom">꼭 막을 말</label>
+          <span class="badge badge-red num" id="customCount">0개</span>
+        </div>
+        <p class="card-desc">기관명, 사업명, 별칭처럼 항상 막을 말을 한 줄에 하나씩 적으세요.</p>
+        <textarea id="custom" class="clay-input" rows="4" placeholder="예: 한빛복지관&#10;행복돌봄사업"></textarea>
+      </div>
+
+      <form id="exception" class="card clay-surface">
+        <div class="card-head">
+          <label class="card-label" for="word">검사하지 않을 말</label>
+          <span class="badge badge-blue num"><span id="count">0</span>개 등록됨</span>
+        </div>
+        <p class="card-desc">기관 대표번호처럼 보내도 되는 값을 등록합니다. 원문을 저장하지 않으므로 목록은 보이지 않으며, 빼려면 같은 말을 적고 ‘빼기’를 누르세요.</p>
+        <div class="row">
+          <input id="word" class="clay-input" autocomplete="off" placeholder="예: 033-745-1234">
+          <button id="add" type="submit" class="btn btn-primary btn-sm">추가</button>
+          <button id="drop" type="button" class="btn btn-secondary btn-sm">빼기</button>
+        </div>
+        <div class="row-end">
+          <button id="clear" type="button" class="btn btn-weak btn-sm">모두 지우기</button>
+        </div>
+      </form>
+
+      <div class="paper-note">
+        <strong>이 PC 안에서만 암호화 보관</strong>
+        <span>등록한 말은 AES-256-GCM 암호화·HMAC 지문으로 이 PC의 크롬에만 저장하며, 계정 동기화나 외부 전송을 하지 않습니다.</span>
+      </div>
+    </section>
+
+    <section class="tab-panel" data-panel="sandbox" hidden>
+      <div class="card clay-surface">
+        <div class="card-head">
+          <h2>바로 시험해 보기</h2>
+          <div class="mini-actions">
+            <button id="fillSample" type="button" class="chip-btn">예시 넣기</button>
+            <button id="clearSample" type="button" class="chip-btn">지우기</button>
+          </div>
+        </div>
+        <p class="card-desc">지금 켠 설정과 등록한 말이 잘 잡히는지 가상의 문장으로 바로 확인합니다. 입력 내용은 저장하지 않습니다.</p>
+        <textarea id="sandboxInput" class="clay-input" rows="4" placeholder="지어낸 이름·전화번호·주민번호 등을 적어 보세요."></textarea>
+
+        <div class="sandbox-section">
+          <div class="sandbox-head">
+            <span>검출 결과</span>
+            <span class="badge badge-green num" id="sandboxCount">대기 중</span>
+          </div>
+          <div id="sandboxBadges" class="badge-wrap clay-sunken">
+            <span class="empty-msg">문장을 입력하면 잡힌 항목이 여기에 표시됩니다.</span>
+          </div>
+        </div>
+
+        <div class="sandbox-section">
+          <div class="sandbox-head">
+            <span>가린 글 변환 미리보기</span>
+            <button id="copyMasked" type="button" class="btn btn-weak btn-sm" hidden>가린 글 복사</button>
+          </div>
+          <div id="sandboxMasked" class="masked-box clay-sunken">변환된 글이 여기에 표시됩니다.</div>
+        </div>
+      </div>
+    </section>
+
+    <button id="reset" type="button" class="btn btn-danger btn-lg" hidden>등록한 말을 비우고 다시 시작</button>
     <output id="saved" role="status"></output>
+    <footer class="credit-foot">blog.naver.com/parkjuim90</footer>
   </main>
   <script src="detector.js"></script>
   <script src="hash.js"></script>
