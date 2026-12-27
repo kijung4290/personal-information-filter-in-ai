@@ -53,7 +53,7 @@ async function load() {
   if (stored.allow || stored.custom) {
     const hash = hasher(vault.secret);
     vault.allow = [...new Set([...vault.allow, ...(stored.allow ?? []).map((t) => hash(clean(t).trim()))])]; vault.custom = [...new Set([...vault.custom, ...(stored.custom ?? [])])];
-    const copy = { vault: await seal(vault), settings: await chrome.storage.local.get({ off: [], sensitiveAlone: false, allowSend: true }) };
+    const copy = { vault: await seal(vault), settings: await chrome.storage.local.get({ off: [], sensitiveAlone: false, allowSend: true, showBadge: true, theme: 'auto' }) };
     await toBox((box) => box.put(copy, 'moving')); await renew(copy);
   }
   return vault;

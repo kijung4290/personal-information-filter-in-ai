@@ -1,23 +1,27 @@
 // 전송 막이 본체(격리된 세계). 전송 버튼·엔터, 붙여넣기, 파일, 나가는 요청을 검사한다.
 // 입력한 글과 찾은 값은 이 탭의 메모리에만 두고 저장하지 않는다. 등록한 말은 background.js가 암호화해 둔다.
 (() => {
-  const { TYPES, detect, tagFor, clean } = globalThis.PromptShieldDetector;
+  const { TYPES, detect, tagFor, unmask, clean } = globalThis.PromptShieldDetector;
   const { readFile } = globalThis.PromptShieldFiles;
   const { hasher } = globalThis.PromptShieldHash;
-  const { ask, toast, isOpen } = globalThis.PromptShieldDialog;
+  const { ask, toast, updateDock, setTheme, isOpen } = globalThis.PromptShieldDialog;
 
   const EDITOR = 'textarea, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]';
   const SEND = /send|submit|save|보내기|전송|제출|저장/i, NOT_SEND = /stop|cancel|feedback|중지|중단|취소|닫기/i;
   const LONG_PASTE = 1000;     // 이보다 긴 글은 사이트가 첨부 파일로 바꿔 바로 올릴 수 있다
   const APPROVED_FOR = 60_000; // '그대로 보내기'가 유효한 시간
   const REMEMBER_FOR = 5_000;  // 보낸 직후 입력칸이 비워져도 기억하는 시간
+  const isOwn = (event) => event.target instanceof Element && event.target.tagName === 'PROMPT-SHIELD';
 
   // 설정을 읽기 전에는 모두 검사하는 기본값으로 움직인다.
-  let settings = { off: [], sensitiveAlone: false, allowSend: true };
-  chrome.storage.local.get(settings).then((s) => { settings = s; cache.clear(); });
+  let settings = { off: [], sensitiveAlone: false, allowSend: true, showBadge: true, theme: 'auto' };
+  chrome.storage.local.get(settings).then((s) => { settings = s; cache.clear(); setTheme(settings.theme); syncDock(); });
   chrome.storage.onChanged.addListener((changes) => {
     for (const k in changes) if (k in settings) settings[k] = changes[k].newValue ?? settings[k];
-    cache.clear(); if (changes.vault) openVault().catch(() => {});
+    cache.clear();
+    if (changes.theme) setTheme(settings.theme);
+    if (changes.vault) openVault().catch(() => {});
+    syncDock();
   });
 
   // 등록한 말. 받기 전에는 '꼭 막을 말'을 놓칠 수 있으므로 전송을 막는다.
@@ -26,6 +30,7 @@
     const answer = await chrome.runtime.sendMessage({ type: 'open' });
     if (!answer?.secret) throw new Error('등록한 말을 읽지 못함');
     hash = hasher(answer.secret); vault = { custom: answer.custom, allow: new Set(answer.allow) }; cache.clear();
+    syncDock();
     return answer;
   }
   const opening = (async () => {
@@ -56,15 +61,54 @@
   function ignore({ value }) {
     const mark = hash(clean(value).trim()); vault.allow.add(mark); recent.delete(flat(value)); cache.clear();
     try { chrome.runtime.sendMessage({ type: 'allow', hash: mark }).catch(() => {}); } catch { /* 확장이 막 갱신된 탭: 이 탭에서만 적용 */ }
+    syncDock();
   }
-  function itemsOf(found, note) {
+  function itemsOf(found, note, showPreview = false) {
     const seen = new Map();
+    const previewBook = showPreview ? new Map(tags) : null;
+    if (previewBook) [...found].filter((s) => s.type !== 'sensitive').sort((a, b) => (b.value.length > 2) - (a.value.length > 2)).forEach((s) => tagFor(s, previewBook));
     for (const s of found) { const k = s.type + flat(s.value); seen.has(k) ? seen.get(k).count++ : seen.set(k, { ...s, count: 1 }); }
     return [...seen.values()].map(({ type, value, count }) => ({
-      type, value, kind: TYPES[type].label, note: [note, count > 1 && `${count}번`].filter(Boolean).join(' · '),
+      type, value, kind: TYPES[type].label,
+      hard: !!TYPES[type].hard,
+      preview: previewBook && type !== 'sensitive' ? tagFor({ type, value }, previewBook) : '',
+      note: [note, count > 1 && `${count}번`].filter(Boolean).join(' · '),
       ignorable: !TYPES[type].hard && type !== 'custom',
     }));
   }
+
+  function tagEntries() {
+    const out = [], seen = new Set();
+    for (const [key, tag] of tags.entries()) {
+      const colon = key.indexOf(':');
+      if (colon > 0 && !seen.has(tag)) { seen.add(tag); out.push({ tag, value: key.slice(colon + 1) }); }
+    }
+    return out;
+  }
+  function syncDock() {
+    if (window !== window.top || !document.documentElement) return;
+    let liveCount = 0;
+    if (vault) {
+      const unique = new Set();
+      for (const e of editors()) for (const s of inspect(textOf(e))) unique.add(s.type + ':' + flat(s.value));
+      liveCount = unique.size;
+    }
+    updateDock({
+      enabled: settings.showBadge !== false,
+      liveCount,
+      mappings: tagEntries(),
+      onMaskNow: async () => {
+        const list = editors().filter((e) => inspect(textOf(e)).length);
+        if (!list.length) return;
+        const results = []; for (const e of list) results.push(await maskEditor(e));
+        toast(results.every(Boolean) ? '가린 글로 바꿨습니다. 확인하고 전송하세요.' : '다 바꾸지 못했습니다. 남은 개인정보를 직접 고쳐 주세요.');
+      },
+      onUnmask: (text) => unmask(text, tags),
+      onClearTags: () => { tags.clear(); syncDock(); toast('이 탭의 가린 값 대응표를 비웠습니다.'); },
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncDock, { once: true });
+  else syncDock();
 
   // ── 입력칸 읽고 고치기 ──
   const editors = () => [...document.querySelectorAll(EDITOR)].filter((e) => !e.parentElement?.closest(EDITOR) && e.checkVisibility());
@@ -111,6 +155,7 @@
       }
       await wait(60);
     }
+    syncDock();
     return !inspect(textOf(editor)).length;
   }
 
@@ -157,11 +202,12 @@
   }
 
   async function askSend(found, list, button) {
-    const mayPass = settings.allowSend && !hard(found);
+    const hasHard = hard(found), mayPass = settings.allowSend && !hasHard;
     const answer = await ask({
       title: '개인정보가 들어 있어 전송을 멈췄습니다',
-      text: '아직 아무것도 보내지 않았습니다.' + (hard(found) ? ' 주민번호·카드번호·신분증번호·비밀키는 가리거나 지워야 보낼 수 있습니다.' : ''),
-      items: itemsOf(found), onIgnore: ignore,
+      text: '아직 아무것도 보내지 않았습니다.',
+      notice: hasHard ? '주민번호·카드번호·신분증번호·비밀키는 가리거나 지워야 보낼 수 있습니다.' : '',
+      items: itemsOf(found, '', true), onIgnore: ignore,
       actions: [{ id: 'cancel', label: '돌아가서 고치기' }, { id: 'mask', label: '가린 글로 바꾸기', main: true }, ...(mayPass ? [{ id: 'send', label: '그대로 보내기' }] : [])],
     });
     const [editor] = list;
@@ -170,30 +216,31 @@
       const results = []; for (const e of list) results.push(await maskEditor(e));
       toast(results.every(Boolean) ? '가린 글로 바꿨습니다. 확인하고 다시 전송하세요.' : '다 바꾸지 못했습니다. 남은 개인정보를 직접 고쳐 주세요.');
     }
-    if (answer === 'send') approve(found);
+    if (answer === 'send') { approve(found); syncDock(); }
     if (answer === 'send' || answer === 'empty') press(editor, button);
   }
 
   addEventListener('keydown', (event) => {
     if (isOpen()) { event.stopImmediatePropagation(); if (event.repeat && event.key === 'Enter') event.preventDefault(); return; }
+    if (isOwn(event)) return;
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
     const editor = editorOf(event.composedPath()[0]);
     if (editor) holdSend(event, [editor]);
   }, true);
   for (const type of ['keyup', 'keypress']) addEventListener(type, (event) => { if (isOpen()) event.stopImmediatePropagation(); }, true);
   addEventListener('click', (event) => {
-    if (isOpen()) return;
+    if (isOpen() || isOwn(event)) return;
     const target = event.composedPath()[0], button = target instanceof Element && target.closest('button, [role="button"]');
     if (button && isSend(button)) holdSend(event, editors(), button);
   }, true);
-  addEventListener('submit', (event) => { if (!isOpen()) holdSend(event, editors()); }, true);
+  addEventListener('submit', (event) => { if (!isOpen() && !isOwn(event)) holdSend(event, editors()); }, true);
 
   let typing;
   addEventListener('input', (event) => {
-    if (passing) return;
+    if (passing || isOwn(event)) return;
     if (isFileInput(event.target)) { event.stopImmediatePropagation(); return; } // change에서 처리한다
     const editor = editorOf(event.target); clearTimeout(typing);
-    if (editor) typing = setTimeout(() => remember(inspect(textOf(editor))), 300);
+    if (editor) typing = setTimeout(() => { remember(inspect(textOf(editor))); syncDock(); }, 300);
   }, true);
 
   // ── 2. 붙여넣기·파일 ──
@@ -225,7 +272,9 @@
     toast('검사를 마쳤습니다.');
     const answer = await ask({
       title: found.length ? '파일에 개인정보가 있어 올리지 않았습니다' : '파일을 직접 확인해 주세요',
-      text: '파일은 고르는 순간 올라가므로 먼저 멈췄습니다.' + (found.length ? '' : ' 읽은 글자에서는 개인정보를 찾지 못했습니다.') + (unsure ? ' 다 읽지 못했을 수 있으니 ‘직접 확인’ 파일은 눈으로 봐 주세요.' : ''),
+      text: '파일은 고르는 순간 올라가므로 먼저 멈췄습니다.' + (found.length ? '' : ' 읽은 글자에서는 개인정보를 찾지 못했습니다.'),
+      notice: unsure ? '다 읽지 못했을 수 있으니 ‘직접 확인’ 파일은 눈으로 봐 주세요.' : '',
+      noticeTone: 'info',
       items, onIgnore: ignore,
       actions: [{ id: 'cancel', label: '올리지 않기', main: true }, ...(mayPass ? [{ id: 'send', label: found.length ? '그대로 올리기' : '확인했음, 올리기' }] : [])],
     });
@@ -235,7 +284,7 @@
 
   addEventListener('change', async (event) => {
     const input = event.target;
-    if (passing || !isFileInput(input) || !input.files.length) return;
+    if (passing || isOwn(event) || !isFileInput(input) || !input.files.length) return;
     event.stopImmediatePropagation();
     if (!await mayUpload([...input.files])) { input.value = ''; return; }
     pass(input, new Event('input', { bubbles: true, composed: true })); pass(input, new Event('change', { bubbles: true }));
@@ -243,7 +292,7 @@
 
   addEventListener('drop', async (event) => {
     const files = [...event.dataTransfer?.files ?? []];
-    if (passing || !files.length) return;
+    if (passing || isOwn(event) || !files.length) return;
     stop(event);
     const { clientX, clientY } = event, target = event.composedPath()[0];
     if (await mayUpload(files)) pass(target, new DragEvent('drop', { bubbles: true, cancelable: true, composed: true, clientX, clientY, dataTransfer: carry(files) }));
@@ -251,7 +300,7 @@
   }, true);
 
   addEventListener('paste', async (event) => {
-    if (passing) return;
+    if (passing || isOwn(event)) return;
     const data = event.clipboardData, files = [...data?.files ?? []], text = data?.getData('text/plain') ?? '', target = event.composedPath()[0];
     // 파일을 복사하면 글자가 없거나 파일 이름만 글자로 함께 온다
     if (files.length && (!text.trim() || files.every((f) => text.includes(f.name)))) {
@@ -267,6 +316,7 @@
     if (!editor) { toast('입력칸을 누른 뒤 붙여 넣어 주세요.'); return; }
     if (!editor.contains(document.activeElement)) editor.focus();
     document.execCommand('insertText', false, text);
+    syncDock();
     toast(found.length ? '개인정보가 있어 첨부로 올리지 않고 입력칸에만 넣었습니다. 전송할 때 확인합니다.' : '글자만 넣었습니다. 그림이 필요하면 그림만 따로 붙여 넣어 주세요.');
   }, true);
 

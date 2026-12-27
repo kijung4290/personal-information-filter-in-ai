@@ -239,6 +239,25 @@ async function site(name) {
     const who = { chatgpt: '한보람', claude: '한슬기', gemini: '한아름' }[name]; // 설정은 세 사이트가 함께 쓴다
     await write(who + ' 씨 관련'); await tab.key('Enter'); await opened(); await press('개인정보 아님'); await until(() => out.length === 1, '요청'); assert.ok(out[0].includes(who));
   });
+  await test('플로팅 쉴드: 가린 값 대응표와 AI 답변 원문 복원', async () => {
+    await write('김민수 씨(010-2345-6789) 돌봄 안내');
+    await until(() => inside('function(){return this.querySelector(".shield-pill")?.textContent ?? ""}').then((t) => /개인정보/.test(t || '')), '실시간 감지 칩');
+    await clickSend(); await opened();
+    assert.match(await dialogText(), /\[이름\d+\]/);
+    await mask();
+    await until(() => inside('function(){return this.querySelector(".shield-pill")?.textContent ?? ""}').then((t) => /가린 값/.test(t || '')), '가린 값 칩');
+    await inside('function(){this.querySelector(".shield-pill").click()}');
+    const restored = await inside(`function(){
+      const input = this.querySelector(".unmask-in");
+      input.value = "[이름1] 어르신 연락처는 [전화번호1]입니다.";
+      [...this.querySelectorAll(".shield-panel button")].find((b) => b.textContent === "원문으로 복원").click();
+      return this.querySelector(".unmask-out").textContent;
+    }`);
+    assert.equal(restored, '김민수 어르신 연락처는 010-2345-6789입니다.');
+    if (name === 'chatgpt') await shot('복원패널');
+    await inside('function(){this.querySelector(".shield-pill").click()}');
+    await empty();
+  });
   await test('페이지는 확인 창 내용과 설정을 볼 수 없음', async () => {
     await write('윤서준 씨 관련'); await tab.key('Enter'); await opened(); assert.equal(await tab.run('document.querySelector("prompt-shield").shadowRoot'), null); assert.equal(await tab.run('typeof PromptShieldDetector + typeof chrome?.storage'), 'undefinedundefined'); await press('돌아가서 고치기'); await empty();
   });
@@ -262,11 +281,22 @@ try {
   await popup.run(`document.getElementById('word').value = '한보람'`); await click('drop'); await count(2); await popup.run(`document.getElementById('word').value = '033-745-1234'`); await click('add'); await count(3); console.log('통과 예외 값은 개수만 보이고, 같은 말을 적어 빼거나 더함');
   await popup.run(`document.getElementById('custom').value = '한빛사업\\n'; document.querySelector('#types [value=email]').click(); document.getElementById('custom').dispatchEvent(new Event('input', { bubbles: true }))`); await until(async () => /저장/.test(await popup.run('document.getElementById("saved").textContent')), '저장'); await sleep(600);
   const opened = () => popup.run("chrome.runtime.sendMessage({ type: 'open' })"), saved = await popup.run('chrome.storage.local.get()');
-  assert.deepEqual(Object.keys(saved).sort(), ['allowSend', 'off', 'sensitiveAlone', 'vault']); assert.deepEqual(saved.off, ['email']); assert.deepEqual((await opened()).custom, ['한빛사업']); assert.ok(!/한빛사업|김민수|최서연|한슬기|한아름|033|010/.test(JSON.stringify(saved)), '원문이 저장됨'); console.log('통과 저장소에 원문이 없음');
+  assert.deepEqual(Object.keys(saved).sort(), ['allowSend', 'off', 'sensitiveAlone', 'showBadge', 'vault']); assert.deepEqual(saved.off, ['email']); assert.deepEqual((await opened()).custom, ['한빛사업']); assert.ok(!/한빛사업|김민수|최서연|한슬기|한아름|033|010/.test(JSON.stringify(saved)), '원문이 저장됨'); console.log('통과 저장소에 원문이 없음');
+  // 미리 시험(샌드박스)과 프리셋·테마 전환 확인
+  await popup.run(`document.querySelector('[data-tab="sandbox"]').click(); document.getElementById('fillSample').click()`);
+  const sandboxMasked = await popup.run(`document.getElementById('sandboxMasked').textContent`);
+  assert.match(sandboxMasked, /\[이름1\][\s\S]*\[전화번호1\][\s\S]*\[주민번호1\]/); console.log('통과 설정 창 미리 시험 샌드박스 동작');
+  await popup.run(`document.querySelector('[data-tab="protect"]').click(); document.getElementById('presetHard').click()`);
+  assert.equal(await popup.run(`document.getElementById('activeSummary').textContent`), '4/12 보호');
+  await popup.run(`document.getElementById('presetAll').click(); document.querySelector('#types [value=email]').click()`);
+  assert.equal(await popup.run(`document.getElementById('activeSummary').textContent`), '11/12 보호');
+  await click('themeToggle'); assert.equal(await popup.run(`document.body.classList.contains('night-mode')`), true);
+  if (shots) { await popup.call('Emulation.setDeviceMetricsOverride', { width: 410, height: 760, deviceScaleFactor: 1, mobile: false }); await sleep(200); fs.writeFileSync(path.join(shots, '설정-밤.png'), await popup.photo()); }
+  await click('themeToggle'); assert.equal(await popup.run(`document.body.classList.contains('night-mode')`), false); console.log('통과 프리셋과 낮/밤 모드 전환');
   // 0.3.0에서 올라온 경우: 원문을 옮기고 지운다
   await popup.run("chrome.storage.local.set({ allow: ['옛예외이름', '033-111-2222'], custom: ['옛민감어'] })"); await sleep(200); assert.deepEqual(onDisk(['옛예외이름', '옛민감어']), ['옛예외이름', '옛민감어'], '시험이 원문을 찾아낼 수 있어야 함'); let state = await opened(); assert.equal(state.allow.length, 5); assert.deepEqual(state.custom, ['한빛사업', '옛민감어']); assert.deepEqual(await popup.run("chrome.storage.local.get(['allow', 'custom'])"), {}); console.log('통과 예전 버전이 저장한 원문을 바꾸고 지움');
   // 옮기던 중 저장소를 비운 직후 크롬이 꺼진 상황
-  await popup.run(`(async () => { const { vault } = await chrome.storage.local.get('vault'); const o = indexedDB.open('prompt-shield', 1); await new Promise((d) => { o.onsuccess = d; }); const tx = o.result.transaction('keys', 'readwrite'); tx.objectStore('keys').put({ vault, settings: { off: ['email'], sensitiveAlone: false, allowSend: true } }, 'moving'); await new Promise((d) => { tx.oncomplete = d; }); o.result.close(); await chrome.storage.local.clear(); })()`);
+  await popup.run(`(async () => { const { vault } = await chrome.storage.local.get('vault'); const o = indexedDB.open('prompt-shield', 1); await new Promise((d) => { o.onsuccess = d; }); const tx = o.result.transaction('keys', 'readwrite'); tx.objectStore('keys').put({ vault, settings: { off: ['email'], sensitiveAlone: false, allowSend: true, showBadge: true, theme: 'light' } }, 'moving'); await new Promise((d) => { tx.oncomplete = d; }); o.result.close(); await chrome.storage.local.clear(); })()`);
   state = await opened(); assert.equal(state.allow.length, 5); assert.deepEqual(state.custom, ['한빛사업', '옛민감어']); assert.equal(state.lost, undefined); assert.deepEqual((await popup.run('chrome.storage.local.get()')).off, ['email']); console.log('통과 옮기다 꺼져도 등록한 말을 잃지 않음');
   const again = await browser.open(SITES.chatgpt.url, (r) => (r.url === SITES.chatgpt.url ? { type: 'text/html', body: '<!doctype html><meta charset="utf-8"><textarea></textarea><button aria-label="Send" onclick="window.sent = (window.sent ?? 0) + 1">보내기</button>' } : { body: '{}' })); await sleep(700);
   const tryText = (t) => again.run(`(() => { window.sent = 0; document.querySelector('textarea').value = ${JSON.stringify(t)}; document.querySelector('button').click(); return window.sent; })()`), shut = async () => { await again.key('Escape'); await sleep(150); };
@@ -281,7 +311,7 @@ try {
   const room = await browser.open(`chrome-extension://${id}/reader.html`); await sleep(500);
   assert.deepEqual(await room.run(`Promise.all([fetch('https://example.com/').then(() => 'ok', () => 'x'), new Promise((d) => { const i = new Image(); i.onload = () => d('ok'); i.onerror = () => d('x'); i.src = 'https://example.com/a.png'; }), new Promise((d) => { try { const w = new WebSocket('wss://example.com/'); w.onopen = () => d('ok'); w.onerror = () => d('x'); } catch { d('x'); } }), import('https://example.com/a.js').then(() => 'ok', () => 'x')])`), ['x', 'x', 'x', 'x']);
   assert.ok(room.errors.length === 0); console.log('통과 파일 읽는 방은 외부 접속 불가(fetch·그림·WebSocket·스크립트)');
-  if (shots) { await popup.call('Emulation.setDeviceMetricsOverride', { width: 380, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(200); fs.writeFileSync(path.join(shots, '설정.png'), await popup.photo()); }
+  if (shots) { await popup.call('Emulation.setDeviceMetricsOverride', { width: 410, height: 760, deviceScaleFactor: 1, mobile: false }); await sleep(200); fs.writeFileSync(path.join(shots, '설정.png'), await popup.photo()); await popup.run(`document.querySelector('[data-tab="sandbox"]').click()`); await sleep(150); fs.writeFileSync(path.join(shots, '설정-시험.png'), await popup.photo()); }
 } catch (e) { if (e !== 'done') { failures.push(e.message); console.log('실패', e.stack); } }
 await browser.close();
 if (!reading) {
