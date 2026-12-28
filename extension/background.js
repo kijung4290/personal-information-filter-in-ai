@@ -76,9 +76,60 @@ const ACTIONS = {
   custom: ({ lost, ...vault }, { custom }) => ({ ...vault, custom: custom.filter((t) => typeof t === 'string') }),
 };
 
+// 원문·주소·시각 없이 오늘과 이번 달의 합계만 남긴다.
+async function updateCounts({ kind, types = {}, files = 0 }) {
+  if (kind === 'clear') { await chrome.storage.local.remove('stats'); return true; }
+  const { countStats, stats } = await chrome.storage.local.get({ countStats: true, stats: {} });
+  if (!countStats || !['blocked', 'mask', 'files'].includes(kind)) return false;
+  const day = new Date().toLocaleDateString('sv-SE'), month = day.slice(0, 7);
+  const count = (n) => Number.isSafeInteger(n) && n > 0 ? n : 0;
+  const add = (bucket, date) => {
+    const b = bucket?.date === date ? bucket : { date, blocked: 0, masks: 0, files: 0, types: {} };
+    if (kind === 'mask') b.masks++;
+    if (kind === 'files') b.files += count(files);
+    if (kind === 'blocked') for (const type of Object.keys(globalThis.PromptShieldDetector.TYPES)) {
+      const n = count(types[type]);
+      if (n) { b.blocked += n; b.types[type] = (b.types[type] || 0) + n; }
+    }
+    return b;
+  };
+  await chrome.storage.local.set({ stats: { day: add(stats.day, day), month: add(stats.month, month) } });
+  return true;
+}
+
+// 선택 사이트는 해당 사이트의 권한을 받은 경우에만 문서 시작 시 검사기를 설치한다.
+async function syncSites() {
+  const m = chrome.runtime.getManifest(), granted = await chrome.permissions.getAll();
+  const matches = m.optional_host_permissions.filter((h) => granted.origins.includes(h));
+  const current = await chrome.scripting.getRegisteredContentScripts();
+  const scripts = m.content_scripts.map((s, i) => ({
+    id: 'shield-' + i, js: s.js, matches, world: s.world || 'ISOLATED', runAt: 'document_start', allFrames: true,
+  }));
+  const known = scripts.filter((s) => current.some((c) => c.id === s.id));
+  if (!matches.length) {
+    if (known.length) await chrome.scripting.unregisterContentScripts({ ids: known.map((s) => s.id) });
+  } else {
+    if (known.length) await chrome.scripting.updateContentScripts(known);
+    const fresh = scripts.filter((s) => !known.includes(s));
+    if (fresh.length) await chrome.scripting.registerContentScripts(fresh);
+  }
+  return matches;
+}
+let sites = Promise.resolve();
+const resync = () => (sites = sites.catch(() => {}).then(syncSites));
+for (const event of [chrome.runtime.onInstalled, chrome.runtime.onStartup, chrome.permissions.onAdded, chrome.permissions.onRemoved])
+  event.addListener(() => { resync().catch(() => {}); });
+
 let turn = Promise.resolve(); // 여러 탭이 한꺼번에 바꿔도 서로 덮어쓰지 않게 차례로 한다
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
-  if (sender.id !== chrome.runtime.id || !(message?.type === 'reset' || Object.hasOwn(ACTIONS, message?.type))) return false;
+  if (sender.id !== chrome.runtime.id) return false;
+  if (message?.type === 'sites') { resync().then(reply, () => reply(null)); return true; }
+  if (message?.type === 'filesPage') {
+    chrome.tabs.create({ url: chrome.runtime.getURL('files.html') }).then(() => reply(true), () => reply(false));
+    return true;
+  }
+  if (message?.type === 'stats') { turn = turn.then(() => updateCounts(message)).then(reply).catch(() => reply(false)); return true; }
+  if (!(message?.type === 'reset' || Object.hasOwn(ACTIONS, message?.type))) return false;
   turn = turn.then(async () => {
     if (message.type === 'reset') { reply(await reset()); return; }
     const before = await load(), after = ACTIONS[message.type](before, message);

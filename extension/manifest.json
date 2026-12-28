@@ -1,15 +1,16 @@
 {
   "manifest_version": 3,
   "name": "프롬프트 쉴드",
-  "version": "0.4.1",
-  "description": "Claude·ChatGPT·Gemini에 개인정보가 든 글이나 파일을 보내기 전에 멈춥니다. 검사는 이 PC 안에서만 합니다.",
+  "version": "0.5.0",
+  "description": "AI에 글과 파일을 보내기 전에 개인정보를 찾아 가립니다. 대화별 가명 복원과 문서 사본 만들기를 이 PC에서 처리합니다.",
   "minimum_chrome_version": "130",
   "permissions": [
     "storage",
-    "unlimitedStorage"
+    "unlimitedStorage",
+    "scripting"
   ],
   "content_security_policy": {
-    "extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' blob:"
+    "extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' blob:; frame-src 'self'"
   },
   "content_scripts": [
     {
@@ -36,6 +37,7 @@
       ],
       "js": [
         "detector.js",
+        "review.js",
         "hash.js",
         "files.js",
         "dialog.js",
@@ -52,7 +54,12 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "프롬프트 쉴드"
+    "default_title": "프롬프트 쉴드",
+    "default_icon": {
+      "16": "icons/16.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
   },
   "options_page": "popup.html",
   "icons": {
@@ -69,9 +76,23 @@
         "https://claude.ai/*",
         "https://chatgpt.com/*",
         "https://chat.openai.com/*",
-        "https://gemini.google.com/*"
+        "https://gemini.google.com/*",
+        "https://copilot.microsoft.com/*",
+        "https://www.perplexity.ai/*",
+        "https://perplexity.ai/*",
+        "https://aistudio.google.com/*",
+        "https://notebooklm.google.com/*",
+        "https://grok.com/*"
       ],
       "use_dynamic_url": true
     }
+  ],
+  "optional_host_permissions": [
+    "https://copilot.microsoft.com/*",
+    "https://www.perplexity.ai/*",
+    "https://perplexity.ai/*",
+    "https://aistudio.google.com/*",
+    "https://notebooklm.google.com/*",
+    "https://grok.com/*"
   ]
 }

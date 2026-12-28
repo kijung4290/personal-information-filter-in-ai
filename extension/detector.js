@@ -7,6 +7,8 @@
     card: { label: '카드번호', tag: '카드번호', hard: true },
     id: { label: '여권·운전면허번호', tag: '신분증번호', hard: true },
     secret: { label: '비밀키·토큰', tag: '비밀키', hard: true },
+    caseId: { label: '사례·고객·관리번호', tag: '사례번호' },
+    careId: { label: '장기요양인정번호', tag: '요양번호', hard: true },
     custom: { label: '내가 정한 민감어', tag: '민감어' },
     email: { label: '이메일', tag: '이메일' },
     phone: { label: '전화번호', tag: '전화번호' },
@@ -50,7 +52,11 @@
   const PROVINCES = '서울특별시|서울시|서울|부산광역시|부산시|부산|대구광역시|대구시|대구|인천광역시|인천시|인천|광주광역시|광주시|광주|대전광역시|대전시|대전|울산광역시|울산시|울산|세종특별자치시|세종시|경기도|경기|강원특별자치도|강원도|강원|충청북도|충북|충청남도|충남|전북특별자치도|전라북도|전북|전라남도|전남|경상북도|경북|경상남도|경남|제주특별자치도|제주도';
 
   // [종류, 정규식(찾은 값은 v 묶음, 없으면 전체), 추가 확인]
+  const WELFARE_ID = /^(?:사례(?:관리)?|고객(?:관리)?|관리|대상자|이용자|수급자|복지서비스|서비스신청|장기요양인정)\s*번호$/;
+  const idValue = /^(?=[가-힣A-Z\d_-]*\d)[가-힣A-Z\d][가-힣A-Z\d_-]{3,31}$/i;
   const RULES = [
+    ['careId', /장기\s?요양\s?인정\s?번호\s*[:=]?\s*(?<v>L?[\d-]{6,18})(?![\d-])/gi],
+    ['caseId', /(?:사례(?:\s?관리)?|고객(?:\s?관리)?|관리|대상자|이용자|수급자|복지\s?서비스|서비스\s?신청)\s*번호\s*(?:는|은)?\s*[:=#]?\s*(?<v>[가-힣A-Z\d_-]{4,32})(?![\w-])/gi, (v) => idValue.test(v)],
     ['rrn', new RegExp(String.raw`(?<![\d-])${DATE6}\s?-?\s?[1-8]\d{6}(?![\d-])`, 'g')],
     // 띄어 쓴 네 묶음은 보통 숫자일 수도 있어 카드번호 검증을 거친다
     ['card', /(?<![\d-])(?:2[2-7]|[3-69]\d)\d{2}[- ]\d{4}[- ]\d{4}[- ]\d{4}(?![\d-])/g, (v) => !v.includes(' ') || luhn(digits(v))],
@@ -136,6 +142,7 @@
 
   // ── 표: '성명', '연락처' 같은 머리글이 있으면 그 아래 칸을 본다(엑셀 붙여넣기·CSV·XLSX)
   const HEADS = [
+    ['caseId', WELFARE_ID],
     ['name', /^(?:성\s*명|(?:이용자|대상자|내담자|신청자|신청인|보호자|수급자|환자|아동|학생|회원|참여자|봉사자|후원자|예금주|세대주|수령인)\s*(?:성명|이름|명)?)$/],
     ['familiar', /^이\s*름$/], // 설명표의 '이름' 열에는 이름 아닌 말도 많아, 이름처럼 생긴 것만 본다
     ['phone', /^(?:(?:휴대|보호자|비상|자택)?\s*(?:전화|연락처|핸드폰|휴대폰)(?:\s*번호)?|H\.?P)$/i],
@@ -148,7 +155,7 @@
     return out;
   };
   function readTables(text, add) {
-    let heads = null, by = '', at = 0, gap = false;
+    let heads = null, cellsCare = [], by = '', at = 0, gap = false;
     const lines = text.split('\n'), odd = (s) => (s.match(/"/g)?.length ?? 0) % 2 === 1;
     for (let n = 0; n < lines.length; n++) {
       let line = lines[n];
@@ -160,10 +167,11 @@
       if (!mark) { heads = null; continue; }
       const cells = split(line, mark), found = cells.map(([, v]) => HEADS.find(([, re]) => re.test(v))?.[0]);
       // 짧은 칸으로만 된 줄이고 머리글이 있으면 새 표의 시작이다
-      if (found.some(Boolean) && cells.every(([, v]) => v.length < 20)) { heads = found; by = mark; gap = false; continue; }
+      if (found.some(Boolean) && cells.every(([, v]) => v.length < 20)) { heads = found; cellsCare = cells.map(([, v]) => v.startsWith('장기요양')); by = mark; gap = false; continue; }
       if (!heads || mark !== by || (gap && (cells.length !== heads.length || (by === ',' && cells.length < 3)))) { heads = null; continue; } // 빈 줄 뒤에는 칸 수까지 같아야 이어진 표로 본다
       cells.forEach(([from, value], i) => {
         const type = heads[i], start = base + from; if (!type || !value) return;
+        if (type === 'caseId' && idValue.test(value)) add(cellsCare[i] ? 'careId' : 'caseId', start, value);
         if (type === 'name') { const name = value.match(/^(?:[가-힣]{2,5}(?![가-힣])|[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'.-]*){1,4})/)?.[0]; if (name && certainName(name)) add('name', start, name); }
         if (type === 'familiar') { const name = value.match(/^[가-힣]{2,4}(?![가-힣])/)?.[0]; if (name && likelyName(name) && new RegExp(`^${BARE_RULE.source}`).test(name)) add('name', start, name); }
         if (type === 'phone' && /^\d[\d -]{7,13}$/.test(value) && digits(value).length >= 9 && digits(value).length <= 11) add('phone', start, value); // 엑셀은 맨 앞 0을 지운다
@@ -180,17 +188,18 @@
   const BARE_RULE = new RegExp(String.raw`(?<![가-힣A-Za-z])([${COMMON}](?:하늘|아름|보람|슬기|한솔|한별|다솜|길동|분이)|(?:[김박최윤황류곽홍송허백민엄][${MIDDLE}][${LAST}])|(?:[${COMMON}][${MIDDLE}](?:(?![은이만인기하한원])[${LAST}]|[은이만인기하한원](?! ?[가-힣])|[은이만인기하한원](?=(?:은|는|이|가|을|를|의|과|와|도|에게|께서) ))))${JOSA}`, 'g');
 
   // ── 민감정보(개인정보 보호법 제23조와 복지 현장에서 조심하는 내용). 누구인지 알 수 있는 정보와 함께 있을 때만 알린다.
-  const SENSITIVE = /치매|알츠하이머|파킨슨|조현병|우울증|조울증|양극성\s?장애|공황장애|불안장애|자폐|(?:지적|발달|정신|지체|시각|청각|뇌병변|신장)\s?장애|뇌전증|항암|암\s?진단|당뇨|에이즈|HIV|결핵|간염|(?:알코올|도박|약물)\s?(?:중독|의존)|정신과|진단명|장애\s?(?:등급|정도)|자해|자살|성폭력|성폭행|가정폭력|(?:아동|노인|장애인)?\s?학대|전과(?=[가-힣]?(?:\s|$))|범죄경력|교도소|출소|보호관찰|노동조합|당원|성소수자|성적\s?지향|임신|낙태|유전\s?질환|기초생활\s?수급|차상위/g;
+  const SENSITIVE = /치매|알츠하이머|파킨슨|조현병|우울증|조울증|양극성\s?장애|공황장애|불안장애|자폐|(?:지적|발달|정신|지체|시각|청각|뇌병변|신장)\s?장애|뇌전증|항암|암\s?진단|당뇨|에이즈|HIV|결핵|간염|(?:알코올|도박|약물)\s?(?:중독|의존)|정신과|진단명|장애\s?(?:등급|정도)|자해|자살|성폭력|성폭행|가정폭력|(?:아동|노인|장애인)?\s?학대|전과(?=[가-힣]?(?:\s|$))|범죄경력|교도소|출소|보호관찰|노동조합|당원|성소수자|성적\s?지향|임신|낙태|유전\s?질환|기초생활\s?수급|차상위|(?:생계|주거|의료|교육)\s?급여\s?(?:수급|대상)|수급(?:자|권자)|장기요양\s?(?:등급|[1-5]등급)|장애\s?등록|독거노인/g;
 
   /**
    * @param {string} source 검사할 글
-   * @param {{off?: string[], custom?: string[], allowed?: (value: string) => boolean, sensitiveAlone?: boolean}} [options]
+   * @param {{off?: string[], custom?: string[], allowed?: (value: string) => boolean, sensitiveAlone?: boolean, welfare?: boolean}} [options]
    * @returns {{start: number, end: number, value: string, type: string}[]} 앞에서부터 겹치지 않게 정렬한 목록
    */
-  function detect(source, { off = [], custom = [], allowed = () => false, sensitiveAlone = false } = {}) {
+  function detect(source, { off = [], custom = [], allowed = () => false, sensitiveAlone = false, welfare = false } = {}) {
     const { text, at } = visible(source), found = [];
     const add = (type, start, value) => {
-      if (value && !MASKED.test(value) && !off.includes(type) && (type === 'custom' || !allowed(value))) found.push({ start, end: start + value.length, type });
+      if (!welfare && (type === 'caseId' || type === 'careId')) return;
+      if (value && !MASKED.test(value) && !off.includes(type) && (type === 'custom' || TYPES[type].hard || !allowed(value))) found.push({ start, end: start + value.length, type });
     };
 
     for (const word of custom) {
@@ -239,14 +248,45 @@
     });
   }
 
-  /** 같은 값은 같은 표시([이름1])로 바꾼다. book은 대화하는 동안 번호를 이어 가기 위한 표이다. 민감정보는 바꾸지 않는다. */
-  function tagFor({ type, value }, book) {
+  /** 화면 표기가 달라도 같은 국내 전화번호는 하나로 취급한다. */
+  function keyOf({ type, value }) {
     const word = clean(value);
-    if (type === 'name' && word.length === 2) { const full = [...book.keys()].find((k) => /^name:...$/.test(k) && k.endsWith(word)); if (full) return book.get(full); }
-    const key = `${type}:${word}`;
-    if (!book.has(key)) book.set(key, `[${TYPES[type].tag}${[...book.keys()].filter((k) => k.startsWith(type + ':')).length + 1}]`);
+    return type + ':' + (type === 'phone' ? digits(word).replace(/^820?1(?=\d{8,9}$)/, '01') : word);
+  }
+  // 대량 명단을 처리할 때 매번 전체 표를 순회하지 않는다.
+  const indexes = new WeakMap();
+  function indexFor(book) {
+    if (indexes.get(book)?.size === book.size) return indexes.get(book);
+    const counts = new Map(), given = new Map();
+    const record = (key, tag) => {
+      const type = key.split(':')[0];
+      counts.set(type, (counts.get(type) || 0) + 1);
+      if (/^name:[가-힣]{3}$/.test(key)) {
+        const short = key.slice(-2);
+        if (!given.has(short)) given.set(short, []);
+        given.get(short).push({ value: key.slice(5), tag });
+      }
+    };
+    for (const [key, tag] of book) record(key, tag);
+    const index = { counts, given, record, size: book.size };
+    indexes.set(book, index);
+    return index;
+  }
+  function choicesFor(item, book) {
+    const word = clean(item.value);
+    return item.type === 'name' && word.length === 2 ? indexFor(book).given.get(word) ?? [] : [];
+  }
+  function tagFor(item, book) {
+    const choices = choicesFor(item, book);
+    if (choices.length === 1) return choices[0].tag;
+    const key = keyOf(item);
+    if (!book.has(key)) {
+      const index = indexFor(book), { type } = item;
+      const tag = `[${TYPES[type].tag}${(index.counts.get(type) || 0) + 1}]`;
+      book.set(key, tag); index.record(key, tag); index.size = book.size;
+    }
     return book.get(key);
   }
 
-  globalThis.PromptShieldDetector = { TYPES, detect, tagFor, clean };
+  globalThis.PromptShieldDetector = { TYPES, detect, tagFor, clean, keyOf, choicesFor };
 })();

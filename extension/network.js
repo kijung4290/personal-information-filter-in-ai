@@ -6,6 +6,8 @@
   const { dispatchEvent, addEventListener, removeEventListener } = EventTarget.prototype;
   const { parse, stringify } = JSON;
 
+  // 검사기에서 요청 감시 코드가 설치되었는지 확인한다. 입력 내용은 전달하지 않는다.
+  addEventListener.call(doc, 'prompt-shield:probe', (event) => event.preventDefault());
   const parseUrl = (address) => { try { return new URL(address, doc.baseURI); } catch { return null; } };
   const isPrompt = (address) => PROMPT.test(parseUrl(address)?.pathname);
 

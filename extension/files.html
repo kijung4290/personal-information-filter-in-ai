@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>가린 사본 만들기 · 프롬프트 쉴드</title>
+  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="files.css">
+</head>
+<body>
+  <main>
+    <header><img src="icons/48.png" alt="" width="34" height="34"><h1>프롬프트 쉴드</h1><span>이 PC에서만 검사</span></header>
+    <h2>가린 사본 만들기</h2>
+    <p>원본을 여기에서 선택하세요. AI 사이트에 첨부되지 않습니다. 예외 설정과 관계없이 모든 종류를 검사합니다.</p>
+    <div class="pick">
+      <label for="file">원본 파일</label>
+      <input type="file" id="file">
+      <button id="clear">비우기</button>
+    </div>
+    <p>엑셀은 셀의 글자만 새 통합 문서에 저장합니다. 수식·서식·그림은 보존하지 않습니다. 한글·PDF·사진 등은 읽은 글자를 TXT로 저장합니다.</p>
+    <output id="message" role="status">파일을 선택하면 결과를 여기에서 확인할 수 있습니다.</output>
+    <section id="review" hidden>
+      <p class="bad" id="warning"></p>
+      <div class="split">
+        <div><h3>검출 위치</h3><ol id="locations"></ol><button id="more">더 보기</button></div>
+        <div><h3>가린 글 미리보기</h3><pre id="preview"></pre></div>
+      </div>
+      <p>이름이나 번호를 놓칠 수 있습니다. 결과를 확인하고, 저장한 사본은 전달하기 전에 다시 검토하세요.</p>
+      <label><input type="checkbox" id="confirmed"> 검사 결과와 읽지 못한 부분을 확인했습니다.</label>
+      <div class="row">
+        <label for="format">사본 형식</label><select id="format"></select>
+        <button id="download" class="primary" disabled>가린 사본 저장</button>
+      </div>
+    </section>
+  </main>
+  <script src="detector.js"></script><script src="review.js"></script>
+  <script src="files.js"></script><script src="export.js"></script>
+  <script src="file-page.js"></script>
+</body>
+</html>

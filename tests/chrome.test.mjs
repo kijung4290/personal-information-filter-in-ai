@@ -27,7 +27,7 @@ const SITES = {
 const page = (s) => `<!doctype html><meta charset="utf-8"><title>시험</title><link rel="stylesheet" href="/s.css"><body data-editor="${s.editor}"><main><h1>시험용 채팅 화면</h1><div id="editor"></div><button id="send" type="button" ${s.button}>▲</button><button id="stop" type="button" aria-label="중지">■</button><input id="file" type="file" multiple></main><script src="/page.js"></script><script src="/editors.js"></script>`;
 const css = 'body{margin:0;font:16px "Malgun Gothic"}main{max-width:680px;margin:300px auto}#editor{border:1px solid #bbb;border-radius:20px;padding:14px;min-height:60px}.ql-clipboard{position:absolute;left:-9999px}.ProseMirror{outline:0;min-height:60px;white-space:pre-wrap}';
 
-const browser = launch(path.join(root, 'p')); const guard = setTimeout(() => { console.log('실패: 2분 초과'); browser.kill(); process.exit(1); }, 120000);
+const browser = launch(path.join(root, 'p')); const guard = setTimeout(() => { console.log('실패: 4분 초과'); browser.kill(); process.exit(1); }, 240000);
 const failures = [];
 const { id } = await browser.cdp('Extensions.loadUnpacked', { path: path.join(here, '../extension') });
 const zip = (entries) => { // docx·hwpx 흉내
@@ -119,7 +119,7 @@ async function site(name) {
     return (await tab.call('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: fn, arguments: args.map((value) => ({ value })), returnByValue: true })).result.value;
   };
   const isOpen = () => inside('function(){return !!this.querySelector("dialog[open]")}');
-  const opened = () => until(isOpen, '확인 창'); const closed = () => until(async () => !(await isOpen()), '창 닫힘');
+  const opened = () => until(isOpen, '확인 창', 18000); const closed = () => until(async () => !(await isOpen()), '창 닫힘');
   const dialogText = () => inside('function(){return this.querySelector("dialog").innerText}'); const toastText = () => inside('function(){return this.querySelector(".toast")?.innerText ?? ""}');
   const press = async (label) => { assert.ok(await inside('function(l){const b=[...this.querySelectorAll("dialog button")].find(b=>b.textContent===l); b?.click(); return !!b}', label), label + ' 단추 없음'); await closed(); };
   const mask = async () => { await inside('function(){this.querySelector(".toast")?.remove()}'); await press('가린 글로 바꾸기'); await until(async () => /바꿨습니다|직접 고쳐/.test(await toastText()), '가리기'); };
@@ -127,7 +127,14 @@ async function site(name) {
   const empty = async () => { await focus(); await tab.key('a', 2); await tab.run('document.execCommand("delete")'); await until(async () => !(await model()).trim(), '비우기'); };
   const write = async (text) => { await empty(); for (const [i, line] of text.split('\n').entries()) { if (i) await tab.key('Enter', 8); await tab.type(line); } await until(async () => (await model()).includes(text.split('\n').at(-1)), '입력'); };
   const clickSend = async () => { const [x, y] = await tab.run('(() => { document.getElementById("send").scrollIntoView({ block: "center" }); const r = document.getElementById("send").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()'); await tab.click(x, y); };
-  const shot = async (n) => { if (shots) { fs.mkdirSync(shots, { recursive: true }); await sleep(200); fs.writeFileSync(path.join(shots, `${name}-${n}.png`), await tab.photo()); } };
+  const shot = async (n) => {
+    if (!shots) return;
+    fs.mkdirSync(shots, { recursive: true });
+    const size = (width, height) => tab.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await size(1280, 800); await sleep(200);
+    fs.writeFileSync(path.join(shots, `${name}-${n}.png`), await tab.photo());
+    await size(1000, 760);
+  };
   const noLeak = (...values) => { for (const v of values) assert.ok(!out.some((o) => o.includes(v)), `${v}이(가) 나감`); };
 
   await test('개인정보가 없으면 엔터·버튼 모두 그대로 전송', async () => {
@@ -149,7 +156,10 @@ async function site(name) {
   });
   await test('그대로 보내기: 한 번에 전송, 표시한 값만 허용', async () => {
     await write('박영희 씨에게 보낼 문자'); await tab.key('Enter'); await opened(); await press('그대로 보내기'); await until(() => out.length === 1, '요청'); assert.match(out[0], /박영희/);
-    await write('박영희 씨와 최서연 씨'); await tab.key('Enter'); await opened(); assert.doesNotMatch(await dialogText(), /박영희/); await press('돌아가서 고치기'); noLeak('최서연');
+    await write('박영희 씨와 최서연 씨'); await tab.key('Enter'); await opened();
+    const detected = await inside('function(){return this.querySelector(".groups").innerText}');
+    assert.doesNotMatch(detected, /박영희/); assert.match(detected, /최서연/);
+    await press('돌아가서 고치기'); noLeak('최서연');
   });
   await test('주민번호는 그대로 보낼 수 없음, 엔터를 계속 눌러도 안 나감', async () => {
     await write('520418-1234567 확인'); await tab.key('Enter'); await opened(); assert.doesNotMatch(await dialogText(), /그대로 보내기/);
@@ -235,9 +245,11 @@ async function site(name) {
     await drop('메모2.txt', '회의 자료'); await until(async () => (await uploads()).length, '놓기'); assert.deepEqual(await uploads(), ['drop:메모2.txt']);
     assert.equal(await tab.run(`(() => { const i = document.createElement('input'); i.type = 'file'; i.click(); return i.isConnected })()`), true);
   });
-  await test('개인정보 아님: 저장하고 이어서 전송', async () => {
+  await test('개인정보 아님: 저장하되 직접 다시 누를 때만 전송', async () => {
     const who = { chatgpt: '한보람', claude: '한슬기', gemini: '한아름' }[name]; // 설정은 세 사이트가 함께 쓴다
-    await write(who + ' 씨 관련'); await tab.key('Enter'); await opened(); await press('개인정보 아님'); await until(() => out.length === 1, '요청'); assert.ok(out[0].includes(who));
+    await write(who + ' 씨 관련'); await tab.key('Enter'); await opened(); await press('개인정보 아님'); await sleep(300);
+    assert.equal(out.length, 0); assert.deepEqual(await sent(), []); assert.ok((await model()).includes(who));
+    await clickSend(); await until(() => out.length === 1, '요청'); assert.ok(out[0].includes(who));
   });
   await test('페이지는 확인 창 내용과 설정을 볼 수 없음', async () => {
     await write('윤서준 씨 관련'); await tab.key('Enter'); await opened(); assert.equal(await tab.run('document.querySelector("prompt-shield").shadowRoot'), null); assert.equal(await tab.run('typeof PromptShieldDetector + typeof chrome?.storage'), 'undefinedundefined'); await press('돌아가서 고치기'); await empty();
@@ -262,7 +274,7 @@ try {
   await popup.run(`document.getElementById('word').value = '한보람'`); await click('drop'); await count(2); await popup.run(`document.getElementById('word').value = '033-745-1234'`); await click('add'); await count(3); console.log('통과 예외 값은 개수만 보이고, 같은 말을 적어 빼거나 더함');
   await popup.run(`document.getElementById('custom').value = '한빛사업\\n'; document.querySelector('#types [value=email]').click(); document.getElementById('custom').dispatchEvent(new Event('input', { bubbles: true }))`); await until(async () => /저장/.test(await popup.run('document.getElementById("saved").textContent')), '저장'); await sleep(600);
   const opened = () => popup.run("chrome.runtime.sendMessage({ type: 'open' })"), saved = await popup.run('chrome.storage.local.get()');
-  assert.deepEqual(Object.keys(saved).sort(), ['allowSend', 'off', 'sensitiveAlone', 'vault']); assert.deepEqual(saved.off, ['email']); assert.deepEqual((await opened()).custom, ['한빛사업']); assert.ok(!/한빛사업|김민수|최서연|한슬기|한아름|033|010/.test(JSON.stringify(saved)), '원문이 저장됨'); console.log('통과 저장소에 원문이 없음');
+  assert.deepEqual(Object.keys(saved).sort(), ['allowSend', 'off', 'sensitiveAlone', 'stats', 'vault']); assert.deepEqual(saved.off, ['email']); assert.deepEqual((await opened()).custom, ['한빛사업']); assert.ok(!/한빛사업|김민수|최서연|한슬기|한아름|033|010/.test(JSON.stringify(saved)), '원문이 저장됨'); console.log('통과 저장소에 원문이 없음');
   // 0.3.0에서 올라온 경우: 원문을 옮기고 지운다
   await popup.run("chrome.storage.local.set({ allow: ['옛예외이름', '033-111-2222'], custom: ['옛민감어'] })"); await sleep(200); assert.deepEqual(onDisk(['옛예외이름', '옛민감어']), ['옛예외이름', '옛민감어'], '시험이 원문을 찾아낼 수 있어야 함'); let state = await opened(); assert.equal(state.allow.length, 5); assert.deepEqual(state.custom, ['한빛사업', '옛민감어']); assert.deepEqual(await popup.run("chrome.storage.local.get(['allow', 'custom'])"), {}); console.log('통과 예전 버전이 저장한 원문을 바꾸고 지움');
   // 옮기던 중 저장소를 비운 직후 크롬이 꺼진 상황

@@ -105,12 +105,16 @@ test('지문이 표준 HMAC-SHA-256과 같음', () => {
 });
 test('외부로 보내는 기능이 없음', () => {
   const dir = path.join(import.meta.dirname, '../extension'), m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
-  assert.deepEqual(m.permissions, ['storage', 'unlimitedStorage']); assert.equal(m.host_permissions, undefined); assert.deepEqual(m.background, { service_worker: 'background.js', type: 'module' });
+  assert.deepEqual(m.permissions, ['storage', 'unlimitedStorage', 'scripting']);
+  assert.deepEqual(m.optional_host_permissions, ['copilot.microsoft.com', 'www.perplexity.ai', 'perplexity.ai', 'aistudio.google.com', 'notebooklm.google.com', 'grok.com'].map((h) => 'https://' + h + '/*'));
+  assert.deepEqual(m.web_accessible_resources[0].matches, [...m.content_scripts[0].matches, ...m.optional_host_permissions]); assert.equal(m.host_permissions, undefined); assert.deepEqual(m.background, { service_worker: 'background.js', type: 'module' });
   // 외부 라이브러리(vendor)는 이 정책이 걸린 reader.html에서만 돌아, 확장 안의 파일 말고는 접속할 수 없다
   const policy = m.content_security_policy.extension_pages; assert.match(policy, /^default-src 'none';/); assert.match(policy, /connect-src 'self';/); assert.doesNotMatch(policy, /https?:|\*|unsafe-eval'(?<!wasm-unsafe-eval')|unsafe-inline|data:/);
   assert.ok(m.content_scripts.every((c) => c.js.every((f) => !f.startsWith('vendor/')))); assert.deepEqual(m.web_accessible_resources[0].resources, ['reader.html']);
   for (const f of fs.readdirSync(dir).filter((n) => /\.(?:js|html|css)$/.test(n))) {
-    const code = fs.readFileSync(path.join(dir, f), 'utf8');
+    const raw = fs.readFileSync(path.join(dir, f), 'utf8');
+    // 엑셀 문서의 고정 XML 이름 공간만 예외로 둔다.
+    const code = f === 'export.js' ? raw.replace("const ns = 'http://schemas.openxmlformats.org'", "const ns = ''") : raw;
     assert.doesNotMatch(code, /https?:\/\/|storage\.sync|sendNativeMessage|connectNative|importScripts|import\(|from '(?!\.\/vendor\/)/, f);
     // network.js는 페이지의 통신 함수를 감싸기만 하고 스스로 부르지 않는다
     assert.doesNotMatch(code, f === 'network.js' ? /[^.\w]fetch\(|new XMLHttpRequest|new WebSocket/ : /fetch|XMLHttpRequest|WebSocket|sendBeacon|EventSource|new Image/, f);

@@ -67,19 +67,34 @@
     const parts = list.map(({ name, xml }) => ({ name, xml: xml.replace(/<(\/?)[A-Za-z]\w*:/g, '<$1') })); // <x:row>처럼 앞말이 붙는 파일도 있다
     const shared = (parts.find((p) => p.name.endsWith('sharedStrings.xml'))?.xml.match(/<si>[\s\S]*?<\/si>|<si\/>/g) ?? []).map((s) => xmlText(s.replace(/<rPh[\s\S]*?<\/rPh>/g, '')).trim());
     const column = (ref) => [...ref.replace(/\d/g, '')].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
-    return parts.filter((p) => !p.name.endsWith('sharedStrings.xml')).map(({ name, xml }) => {
+    const grids = [], locations = [];
+    let text = '';
+    const add = (s) => { text += s.normalize('NFC') + '\n'; };
+    for (const { name, xml } of parts.filter((p) => !p.name.endsWith('sharedStrings.xml'))) {
       const outside = xmlText(xml.replace(/<sheetData\b[\s\S]*<\/sheetData>/, '')); // 머리글·바닥글, 고르기 목록
-      if (!name.includes('worksheets/')) return xmlText(xml) + [...xml.matchAll(/<sheet [^>]*name="([^"]*)"/g)].map((m) => '\n' + xmlText(m[1])).join('');
-      const rows = [...xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)].map(([, row]) => {
+      if (!name.includes('worksheets/')) {
+        add(xmlText(xml) + [...xml.matchAll(/<sheet [^>]*name="([^"]*)"/g)].map((m) => '\n' + xmlText(m[1])).join(''));
+        continue;
+      }
+      const rows = [], sheet = name.split('/').pop().replace(/\.xml$/, '');
+      grids.push(rows);
+      for (const [, attrs, row] of xml.matchAll(/<row\b([^>]*?)>([\s\S]*?)<\/row>/g)) {
+        const number = Number(attrs.match(/\br="(\d+)"/)?.[1]) || rows.length + 1;
         const cells = [];
         for (const [, attributes, body = ''] of row.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-          const at = Math.min(column(attributes.match(/\br="([A-Z]+)/)?.[1] ?? ''), 500), value = xmlText(body.match(/<(?:v|is)\b[^>]*>([\s\S]*?)<\/(?:v|is)>/)?.[1] ?? '');
+          const at = column(attributes.match(/\br="([A-Z]+)/)?.[1] ?? ''), value = xmlText(body.match(/<(?:v|is)\b[^>]*>([\s\S]*?)<\/(?:v|is)>/)?.[1] ?? '');
+          if (at >= 16384) throw new Error('엑셀 열 범위를 넘었습니다.');
           cells[at < 0 ? cells.length : at] = (/t="s"/.test(attributes) ? shared[value] ?? '' : value).replace(/\s+/g, ' ').trim();
         }
-        return Array.from(cells, (c) => c ?? '').join('\t');
-      }).filter((row) => row.trim());
-      return (rows.length ? rows.join('\n') : xmlText(xml)) + '\n\n' + outside;
-    }).join('\n\n');
+        const line = Array.from(cells, (c) => c ?? '').join('\t').normalize('NFC');
+        if (!line.trim()) continue;
+        const ref = { number, sheet, start: text.length, end: text.length + line.length };
+        rows.push(ref); locations.push(ref); add(line);
+      }
+      if (!rows.length) add(xmlText(xml));
+      add('\n' + outside + '\n');
+    }
+    return { text, grids, locations };
   }
 
   /** 옛 한글 문서(HWP 5)를 담는 상자(OLE)를 열어 이름별 내용을 돌려준다. */
@@ -183,19 +198,45 @@
       const kind = file.name.split('.').pop().toLowerCase(), bytes = async () => new Uint8Array(await file.arrayBuffer());
       const nfc = ({ text, notes }) => ({ text: text.normalize('NFC'), notes });
       if (PARTS[kind] || kind === 'hwp') {
-        let text, pictures, notes = [];
+        let text, pictures, notes = [], grid;
         if (kind === 'hwp') ({ text, pictures, notes } = await readHwp(await bytes()));
-        else { const opened = await unzip(await bytes(), PARTS[kind]); pictures = opened.pictures; if (opened.bad) notes = ['일부 내용을 읽지 못함']; text = kind === 'xlsx' ? sheets(opened.parts) : opened.parts.map((p) => xmlText(p.xml)).join('\n'); }
+        else { const opened = await unzip(await bytes(), PARTS[kind]); pictures = opened.pictures; if (opened.bad) notes = ['일부 내용을 읽지 못함']; text = kind === 'xlsx' ? (grid = sheets(opened.parts)).text : opened.parts.map((p) => xmlText(p.xml)).join('\n'); }
         const seen = pictures.length ? await readPictures(pictures, progress).catch(() => ({ text: '', notes: ['문서 안에 붙은 그림·개체를 읽지 못함'] })) : { text: '', notes: [] };
-        return nfc({ text: text + '\n' + seen.text, notes: [...notes, ...seen.notes] });
+        return { ...grid, ...nfc({ text: text + '\n' + seen.text, notes: [...notes, ...seen.notes] }) };
       }
-      if (kind === 'pdf') return nfc(await askRoom('pdf', file, progress));
+      if (kind === 'pdf') return await askRoom('pdf', file, progress);
       if (PICTURE.test(file.name) || /^image\/(?:png|jpeg|bmp|gif|webp|avif)$/.test(file.type)) return nfc(await askRoom('picture', file, progress));
       // RTF는 한글이 코드로 적혀 있어 그대로 읽으면 놓친다
-      if (kind !== 'rtf' && (TEXT.test(file.name) || file.type.startsWith('text/'))) return nfc({ text: decode(await bytes()), notes: [] });
+      if (kind !== 'rtf' && (TEXT.test(file.name) || file.type.startsWith('text/'))) return { ...nfc({ text: decode(await bytes()), notes: [] }), kind };
     } catch { /* 읽지 못한 파일로 본다 */ }
     return { text: '', notes: ['내용을 읽지 못함'] };
   }
 
-  globalThis.PromptShieldFiles = { readFile };
+  function columnName(n) {
+    let out = '';
+    for (n++; n; n = Math.floor((n - 1) / 26)) out = String.fromCharCode(65 + (n - 1) % 26) + out;
+    return out;
+  }
+
+  /** 글자 위치를 쪽·셀·줄로 바꾼다. */
+  function locator({ text, locations = [], kind }) {
+    const lines = [0];
+    for (let i = 0; i < text.length; i++) if (text[i] === '\n') lines.push(i + 1);
+    const previous = (list, at, value) => {
+      let lo = 0, hi = list.length;
+      while (lo < hi) { const mid = (lo + hi) >>> 1; if (value(list[mid]) <= at) lo = mid + 1; else hi = mid; }
+      return lo - 1;
+    };
+    return (at) => {
+      const r = locations[previous(locations, at, (l) => l.start)];
+      if (r && at < r.end) {
+        if (r.page) return r.page + '쪽';
+        return r.sheet + ' ' + columnName(text.slice(r.start, at).split('\t').length - 1) + r.number;
+      }
+      const n = previous(lines, at, (l) => l);
+      if (kind === 'tsv') return columnName(text.slice(lines[n], at).split('\t').length - 1) + (n + 1);
+      return (n + 1) + '행';
+    };
+  }
+  globalThis.PromptShieldFiles = { readFile, locator, columnName };
 })();

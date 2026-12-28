@@ -103,7 +103,7 @@ async function readPdf(blob, progress) {
     for (let n = 1; n <= pages; n++) {
       const page = await pdf.getPage(n), { items } = await page.getTextContent();
       const text = layout(items), broken = (text.match(/[\uFFFD\uE000-\uF8FF]/g) ?? []).length > text.length / 50; // 글자 정보가 깨진 쪽
-      texts.push(text, ...typed(await page.getAnnotations()));
+      texts.push({ page: n, text: [text, ...typed(await page.getAnnotations())].join('\n') });
       // 그림이 있거나, 글자가 없는데 무언가 그려진 쪽(글자를 선으로 바꾼 PDF)은 눈으로 보듯 읽는다
       const { picture, painted } = await drawings(page, seen), blank = painted > (text.trim() ? 150 : 0) && text.trim().length < 20;
       if (blank || broken || picture) scans.push({ page, first: blank || broken }); else page.cleanup();
@@ -117,7 +117,7 @@ async function readPdf(blob, progress) {
       const size = page.getViewport({ scale: 1 }), viewport = page.getViewport({ scale: ENOUGH / Math.max(size.width, size.height) });
       const canvas = document.createElement('canvas'); canvas.width = viewport.width; canvas.height = viewport.height;
       await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport, intent: 'print' }).promise; // 화면용은 보이지 않는 창에서 끝나지 않는다
-      texts.push(await recognize(prepare(canvas, canvas.width, canvas.height))); page.cleanup();
+      texts[page.pageNumber - 1].text += '\n' + await recognize(prepare(canvas, canvas.width, canvas.height)); page.cleanup();
     }
     if (scans.length) notes.push(GUESSED);
     if ((await pdf.getMetadata().catch(() => null))?.info?.IsXFAPresent) notes.push('특수 서식(XFA)에 입력한 내용은 읽지 못함');
@@ -125,7 +125,13 @@ async function readPdf(blob, progress) {
     if (inside) notes.push(`PDF에 첨부된 파일 ${inside}개는 읽지 못함`);
     if (scans.length > looked) notes.push(`사진이 있는 ${scans.length}쪽 중 ${looked}쪽만 봄`);
     if (pdf.numPages > MAX_PAGES) notes.push(`${pdf.numPages}쪽 중 ${MAX_PAGES}쪽만 봄`);
-    return { text: texts.join('\n'), notes };
+    let text = '';
+    const locations = texts.map((part) => {
+      const start = text.length;
+      text += part.text.normalize('NFC') + '\n';
+      return { start, end: text.length, page: part.page };
+    });
+    return { text, locations, notes };
   } finally { await task.destroy(); }
 }
 

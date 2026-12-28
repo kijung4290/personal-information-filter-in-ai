@@ -1,30 +1,60 @@
-// 확인 창과 짧은 알림. 페이지가 내용을 볼 수 없도록 닫힌 shadow DOM 안에 그린다.
+// 페이지에 검사 결과가 보이지 않도록 닫힌 shadow DOM 안에서만 그린다.
 (() => {
   const CSS = `
-    :host { all: initial; }
-    * { box-sizing: border-box; font-family: Pretendard, "Malgun Gothic", system-ui, sans-serif; }
-    dialog, .toast { color-scheme: light dark; color: light-dark(#1d2433, #eef1f7); background: light-dark(#fff, #232833); border: 1px solid light-dark(#d9dee8, #3a4150); }
-    dialog { width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 24px; border-radius: 18px; box-shadow: 0 24px 64px #0005; overflow: auto; }
-    dialog::backdrop { background: #0f172a80; }
-    h2 { margin: 0 0 6px; font-size: 19px; line-height: 1.4; }
-    p { margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: light-dark(#566076, #b3bccd); }
-    ul { list-style: none; margin: 0 0 18px; padding: 0; max-height: 260px; overflow: auto; }
-    li { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-top: 1px solid light-dark(#e8ebf1, #333a48); font-size: 14px; }
-    .kind { flex: none; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: light-dark(#fdecea, #57302f); color: light-dark(#a32018, #ffc9c4); }
-    .value { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    button { min-height: 42px; padding: 0 16px; border: 1px solid light-dark(#cfd6e3, #475064); border-radius: 12px; background: transparent; color: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-    button:hover { background: light-dark(#f2f4f9, #2e3543); }
-    button:focus-visible { outline: 3px solid light-dark(#2563eb, #8ab4ff); outline-offset: 2px; }
-    button.main { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
-    button.main:hover { background: #1e40af; }
-    li button { min-height: 32px; padding: 0 10px; font-size: 12px; border-radius: 9px; }
-    .toast { position: fixed; inset: auto 20px 20px auto; margin: 0; max-width: 360px; padding: 13px 16px; border-radius: 14px; box-shadow: 0 12px 32px #0004; font-size: 14px; line-height: 1.5; }
+    :host { all: initial; color-scheme: light dark; --ink: light-dark(#172d47,#eef5ff); --paper: light-dark(#fff,#172335); --sub: light-dark(#50647c,#c4d0de); --line: light-dark(#d9e3ef,#45556b); --tint: light-dark(#eff6ff,#203654); --blue: light-dark(#1d4ed8,#9ebeff); --good: light-dark(#087567,#8de2ce); --red: light-dark(#a32d39,#ffb8bc); }
+    * { box-sizing:border-box; font:14px/1.55 Pretendard,"Malgun Gothic",system-ui,sans-serif; }
+    dialog,.toast,.badge { color:var(--ink); background:var(--paper); border:1px solid var(--line); box-shadow:0 15px 56px #06183b38; }
+    dialog { width:min(680px,calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:0; border-radius:18px; }
+    dialog::backdrop { background:#0c203c80; }
+    header { padding:20px 24px 10px; }
+    .strap { color:var(--blue); font-weight:800; display:flex; align-items:center; gap:8px; font-size:13px; }
+    .shield { display:inline-block; width:19px; height:22px; background:#1d4ed8; clip-path:polygon(50% 0,98% 18%,94% 65%,77% 86%,50% 100%,23% 86%,6% 65%,2% 18%); }
+    .shield:before,.shield:after { display:block; content:""; width:10px; height:2px; background:white; margin:7px 0 0 5px; border-radius:2px; }
+    .shield:after { width:6px; margin-top:3px; }
+    h2 { margin:9px 0 4px; font-size:21px; line-height:1.4; font-weight:800; letter-spacing:-.035em; }
+    p { margin:0; color:var(--sub); }
+    .body { padding:0 24px 14px; }
+    .groups { max-height:min(32vh,305px); overflow:auto; }
+    details { border-top:1px solid var(--line); padding:5px 0; }
+    summary { cursor:pointer; font-weight:700; color:var(--sub); padding:3px 0; font-size:13px; }
+    .row,label { display:flex; align-items:center; gap:8px; }
+    .row { padding:4px 0; flex-wrap:wrap; }
+    label { flex:1; min-width:120px; overflow-wrap:anywhere; }
+    input { accent-color:#1d4ed8; width:17px; height:17px; flex:none; }
+    small { font-size:12px; color:var(--sub); }
+    select { max-width:100%; }
+    .preview { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+    .pane { border:1px solid var(--line); border-radius:10px; min-width:0; padding:9px 12px; }
+    .pane:last-child { background:var(--tint); border-color:transparent; }
+    strong { display:block; font-size:12px; font-weight:800; color:var(--sub); margin-bottom:4px; }
+    pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:0; max-height:18vh; overflow:auto; }
+    mark { background:light-dark(#ffe5e7,#532834); color:var(--red); font-weight:700; border-radius:3px; }
+    .pane:last-child mark { color:var(--blue); background:transparent; }
+    footer { display:flex; flex-wrap:wrap; gap:7px; padding:13px 24px 17px; position:sticky; bottom:0; border-top:1px solid var(--line); background:var(--paper); }
+    button,select { min-height:38px; padding:0 12px; border:1px solid var(--line); border-radius:9px; background:var(--paper); color:inherit; font-weight:650; cursor:pointer; }
+    button:hover { background:var(--tint); }
+    :focus-visible { outline:3px solid var(--blue); outline-offset:1px; }
+    button.main { background:#1d4ed8; border-color:#1d4ed8; color:white; }
+    button.main:hover { background:#153ca9; }
+    button.send { color:var(--red); margin-left:auto; }
+    button.compact { font-size:12px; min-height:29px; padding:0 9px; color:var(--sub); }
+    button:disabled { opacity:.5; cursor:default; }
+    .toast,.badge { position:fixed; inset:auto 18px 18px auto; margin:0; max-width:min(420px,90vw); padding:12px 16px; border-radius:12px; }
+    .toast button { margin-left:10px; }
+    .badge { inset:auto auto 12px 12px; z-index:2147483646; color:var(--good); font-size:12px; display:flex; align-items:center; gap:6px; min-height:32px; border-radius:18px; padding:4px 11px; box-shadow:0 2px 10px #06183b1a; }
+    .badge .shield { background:currentColor; width:19px; transform:scale(.82); }
+    .warn { color:light-dark(#975600,#ffd388); }
+    .danger { color:var(--red); }
+    .idle { color:var(--sub); }
+    @media (max-width:540px) { .preview { grid-template-columns:1fr; } header,.body,footer { padding-inline:14px; } pre { max-height:12vh; } }
   `;
-  const make = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
-  const MANY = 100; // 창에 보일 항목 수
-  let host, root, current = null, timer;
-
+  const make = (tag, props = {}, ...children) => {
+    const e = Object.assign(document.createElement(tag), props);
+    e.append(...children); return e;
+  };
+  const icon = () => make('span', { className: 'shield' });
+  const button = (textContent, onclick, className = '') => make('button', { type: 'button', textContent, onclick, className });
+  let host, root, current = null, timer, badge;
   function mount() {
     if (!host) {
       host = document.createElement('prompt-shield');
@@ -34,36 +64,122 @@
     if (!host.isConnected) document.documentElement.append(host);
   }
 
-  /**
-   * 고를 때까지 기다린다. 창을 닫으면 'cancel'.
-   * items: { kind, value, note?, ignorable? }[], actions: { id, label, main? }[] (첫 번째가 처음 초점)
-   * onIgnore(item): '개인정보 아님'을 눌렀을 때. 남은 항목이 없으면 'empty'로 끝난다.
-   */
-  function ask({ title, text, items, actions, onIgnore }) {
+  function status(title, level, open) {
+    if (!title) { badge?.remove(); return; }
+    mount();
+    badge ??= button('', () => {});
+    badge.className = 'badge ' + level;
+    badge.title = '프롬프트 쉴드 · 입력한 글 확인';
+    badge.onclick = open;
+    if (badge.textContent !== title) badge.replaceChildren(icon(), title);
+    if (!badge.isConnected) root.append(badge);
+  }
+
+  /** 선택한 항목을 바꾸면 두 문단에서 같은 지점을 표시한다. */
+  function comparison(reviews, container) {
+    const panes = ['원문', '가린 글'].map((title) => {
+      const body = make('pre');
+      container.append(make('div', { className: 'pane' }, make('strong', { textContent: title }), body));
+      return body;
+    });
+    return () => {
+      for (const [i, pane] of panes.entries()) {
+        const block = document.createDocumentFragment();
+        for (const { text, changes } of reviews) {
+          if (block.childNodes.length) block.append('\n');
+          let pos = 0;
+          for (const s of changes) {
+            if (!s.use) continue;
+            block.append(text.slice(pos, s.start), make('mark', { textContent: i ? s.tag : s.value }));
+            pos = s.end;
+          }
+          block.append(text.slice(pos));
+        }
+        pane.replaceChildren(block);
+      }
+    };
+  }
+  function ask({ title, text, items, actions, onIgnore, reviews, onCopy }) {
     if (current?.open) return Promise.resolve('busy');
     mount();
     return new Promise((resolve) => {
-      let left = items.length;
-      const dialog = make('dialog'), finish = (id) => { dialog.close(); dialog.remove(); resolve(id); };
-      const list = make('ul', {}, ...items.slice(0, MANY).map((item) => {
-        const row = make('li', {}, make('span', { className: 'kind', textContent: item.kind }), make('span', { className: 'value', textContent: item.value + (item.note ? ` · ${item.note}` : '') }));
-        if (item.ignorable) row.append(make('button', { type: 'button', textContent: '개인정보 아님', title: '앞으로 이 값은 검사하지 않습니다', onclick: () => { onIgnore(item); row.remove(); if (!--left) finish('empty'); } }));
-        return row;
-      }), ...(items.length > MANY ? [make('li', { textContent: `이 밖에 ${items.length - MANY}개가 더 있습니다.` })] : []));
-      const buttons = actions.map((a) => make('button', { type: 'button', className: a.main ? 'main' : '', textContent: a.label, onclick: () => finish(a.id) }));
-      dialog.append(make('h2', { textContent: title, id: 'title' }), make('p', { textContent: text }), list, make('div', { className: 'actions' }, ...buttons));
+      const dialog = make('dialog');
+      const finish = (id) => {
+        if (current !== dialog) return;
+        current = null; dialog.close(); dialog.remove(); resolve(id);
+      };
+      const groups = make('div', { className: 'groups' }), previews = make('div', { className: 'preview' });
+      const render = reviews ? comparison(reviews, previews) : () => {};
+      const sections = new Map();
+      for (const item of items) {
+        if (!sections.has(item.kind)) sections.set(item.kind, []);
+        sections.get(item.kind).push(item);
+      }
+      function row(item) {
+        const label = make('label'), line = make('div', { className: 'row' }, label);
+        if (item.changes) {
+          const toggle = make('input', { type: 'checkbox', checked: true, disabled: item.required });
+          toggle.onchange = () => { for (const s of item.changes) s.use = toggle.checked; render(); };
+          label.append(toggle);
+        }
+        const value = make('span', { textContent: item.value });
+        if (item.note) value.append(make('small', { textContent: ' · ' + item.note }));
+        label.append(value);
+        for (const s of item.changes ?? []) if (s.choices.length) {
+          const select = make('select', { title: '같은 이름을 구분해 주세요' });
+          select.setAttribute('aria-label', '같은 이름 구분');
+          select.append(new Option('별도 인물로 가리기 ' + s.separate, s.separate));
+          for (const c of s.choices) select.append(new Option(c.value + ' ' + c.tag, c.tag));
+          select.onchange = () => { s.tag = select.value; render(); };
+          line.append(select);
+        }
+        if (item.ignorable) {
+          const ignore = button('개인정보 아님', async () => {
+            ignore.disabled = true;
+            const ok = await onIgnore(item);
+            finish('cancel');
+            toast(ok ? '예외로 등록했습니다. 전송하지 않았습니다.' : '예외를 저장하지 못했습니다. 전송하지 않았습니다.');
+          }, 'compact');
+          ignore.title = '앞으로 이 값은 검사하지 않고, 지금은 전송하지 않습니다';
+          line.append(ignore);
+        }
+        return line;
+      }
+      for (const [kind, entries] of sections) {
+        const section = make('details', { open: true }, make('summary', { textContent: `${kind} · ${entries.length}개` }));
+        let shown = 0;
+        const more = button('더 보기', () => show(), 'compact');
+        function show() {
+          more.remove();
+          for (const item of entries.slice(shown, shown + 100)) section.append(row(item));
+          shown += 100;
+          if (shown < entries.length) { more.textContent = `100개씩 더 보기 (${entries.length - shown}개 남음)`; section.append(more); }
+        }
+        show(); groups.append(section);
+      }
+      const buttons = actions.map((a) => button(a.label, () => finish(a.id), a.main ? 'main' : a.id));
+      if (onCopy) buttons.splice(1, 0, button('가린 글 복사', async (event) => {
+        const b = event.currentTarget;
+        try { await onCopy(); b.textContent = '복사 완료'; } catch { b.textContent = '복사 실패'; }
+      }));
+      const body = make('div', { className: 'body' }, groups);
+      if (reviews) { body.append(previews); render(); }
+      dialog.append(make('header', {}, make('div', { className: 'strap' }, icon(), '프롬프트 쉴드'),
+        make('h2', { textContent: title, id: 'title' }), make('p', { textContent: text })), body, make('footer', {}, ...buttons));
       dialog.setAttribute('aria-labelledby', 'title');
-      for (const type of ['cancel', 'close']) dialog.addEventListener(type, () => finish('cancel')); // Esc. 이미 고른 뒤라면 아무 일도 하지 않는다
-      root.append(dialog); current = dialog; dialog.showModal(); buttons[0].focus();
+      dialog.addEventListener('cancel', () => finish('cancel'));
+      dialog.addEventListener('close', () => finish('cancel'));
+      root.append(dialog); current = dialog; dialog.showModal(); buttons[0].focus({ preventScroll: true });
     });
   }
 
-  /** stay: 다음 알림이 올 때까지 둔다 */
-  function toast(message, stay = false) {
+  function toast(message, stay = false, undo) {
     mount(); clearTimeout(timer); root.querySelector('.toast')?.remove();
-    const box = make('div', { className: 'toast', textContent: message, popover: 'manual' }); box.setAttribute('role', 'status');
-    root.append(box); box.showPopover(); if (!stay) timer = setTimeout(() => box.remove(), 6000);
+    const box = make('div', { className: 'toast', textContent: message, popover: 'manual' });
+    if (undo) box.append(button('되돌리기', () => { box.remove(); undo(); }, 'compact'));
+    box.setAttribute('role', 'status'); root.append(box); box.showPopover();
+    if (!stay) timer = setTimeout(() => box.remove(), undo ? 12000 : 6000);
   }
 
-  globalThis.PromptShieldDialog = { ask, toast, isOpen: () => !!current?.open };
+  globalThis.PromptShieldDialog = { ask, toast, status, isOpen: () => !!current?.open, close: () => current?.close() };
 })();
