@@ -329,9 +329,30 @@
 
   // ── 2. 붙여넣기·파일 ──
   const isFileInput = (e) => e instanceof HTMLInputElement && e.type === 'file';
-  let passing = false, busyUpload = false;
+  let passing = false, busyUpload = false, lastDragTarget = null, dragCount = 0;
   const pass = (target, event) => { passing = true; try { return target.dispatchEvent(event); } finally { passing = false; } };
   const carry = (files, text) => { const data = new DataTransfer(); if (text) data.setData('text/plain', text); for (const f of files) data.items.add(f); return data; };
+  const dropFiles = (data) => {
+    const direct = [...data?.files ?? []];
+    if (direct.length) return direct;
+    return [...data?.items ?? []].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
+  };
+  addEventListener('dragenter', (event) => {
+    if (passing || !fileOn()) return;
+    if (event.dataTransfer?.types && ![...event.dataTransfer.types].includes('Files')) return;
+    lastDragTarget = event.target;
+    dragCount = Math.min(dragCount + 1, 20);
+  }, true);
+  addEventListener('dragleave', () => {
+    if (passing) return;
+    dragCount = Math.max(0, dragCount - 1);
+    if (!dragCount) lastDragTarget = null;
+  }, true);
+  addEventListener('dragend', () => {
+    if (passing) return;
+    dragCount = 0;
+    lastDragTarget = null;
+  }, true);
   const accepts = (input, file) => {
     const raw = (input.accept || '').trim();
     if (!raw) return true;
@@ -343,7 +364,7 @@
   function chatFileInputs() {
     const host = location.hostname;
     if (host === 'claude.ai') {
-      return [...document.querySelectorAll('input#chat-input-file-upload-onpage[type="file"], input[type="file"][data-testid="file-upload"]')];
+      return [...document.querySelectorAll('input#chat-input-file-upload-onpage[type="file"], input#chat-input-file-upload-bottom[type="file"], input[type="file"][data-testid="file-upload"]')];
     }
     if (host === 'gemini.google.com') {
       return [...document.querySelectorAll('uploader > input[type="file"].hidden-file-input, images-files-uploader input[type="file"].hidden-file-input, uploader input[type="file"].hidden-file-input')];
@@ -363,6 +384,7 @@
     const score = (input) => {
       let s = 0;
       if (input === preferred) s += 100;
+      if (input.id === 'chat-input-file-upload-onpage' || input.id === 'chat-input-file-upload-bottom') s += 15;
       if (files.length <= 1 || input.multiple) s += 40;
       if (!input.accept) s += 30;
       const matched = files.filter((f) => accepts(input, f)).length;
@@ -375,17 +397,39 @@
     return candidates.sort((a, b) => score(b) - score(a))[0];
   }
   function deliverToInput(input, files) {
-    try { input.files = carry(files).files; }
-    catch { return false; }
+    try {
+      input.value = '';
+      input.files = carry(files).files;
+    } catch { return false; }
     pass(input, new Event('input', { bubbles: true, composed: true }));
-    pass(input, new Event('change', { bubbles: true }));
+    pass(input, new Event('change', { bubbles: true, composed: true }));
     return true;
   }
   function finishDrag(target) {
-    const node = target instanceof EventTarget && (!(target instanceof Node) || target.isConnected) ? target : (document.body || document.documentElement);
-    if (!node) return;
-    pass(node, new DragEvent('dragleave', { bubbles: true, cancelable: true, composed: true }));
-    pass(node, new DragEvent('dragend', { bubbles: true, cancelable: true, composed: true }));
+    const last = lastDragTarget, count = Math.max(1, dragCount);
+    lastDragTarget = null; dragCount = 0;
+    const live = (n) => n instanceof EventTarget && (!(n instanceof Node) || n.isConnected) ? n : null;
+    if (location.hostname === 'gemini.google.com') {
+      // Gemini는 페이지 세계에서 [file-drop-zone](.xap-uploader-dropzone)에 빈 drop을 보내야 오버레이와 drag 카운터(aSa)가 음수 없이 정확히 0으로 초기화된다.
+      const dz = document.querySelector('[file-drop-zone], .xap-uploader-dropzone');
+      if (dz) {
+        pass(document, new CustomEvent('prompt-shield:reset-drag'));
+        return;
+      }
+    }
+    const primary = live(last) || live(target) || document.body || document.documentElement;
+    for (let i = 0; i < count; i++) {
+      const dest = live(primary) || live(target) || document.body || document.documentElement;
+      if (dest) pass(dest, new DragEvent('dragleave', { bubbles: true, cancelable: true, composed: true, relatedTarget: null }));
+    }
+    const extra = live(target);
+    if (extra && extra !== primary) {
+      pass(extra, new DragEvent('dragleave', { bubbles: true, cancelable: true, composed: true, relatedTarget: null }));
+    }
+    const endTarget = live(primary) || live(target) || document.body || document.documentElement;
+    if (endTarget) pass(endTarget, new DragEvent('dragend', { bubbles: true, cancelable: true, composed: true }));
+    // Claude 등은 window의 dragend로 전체 화면 드롭 오버레이를 idle 상태로 되돌린다.
+    pass(window, new DragEvent('dragend', { bubbles: true, cancelable: true, composed: true }));
   }
 
   // 원문에서 찾은 모든 결과로 업로드 여부를 판단한다. 화면 표시만 같은 값끼리 묶는다.
@@ -455,7 +499,7 @@
   }, true);
 
   addEventListener('drop', async (event) => {
-    const files = [...event.dataTransfer?.files ?? []];
+    const files = dropFiles(event.dataTransfer);
     if (passing || !fileOn() || !files.length) return;
     stop(event);
     const { clientX, clientY } = event, target = event.composedPath()[0];

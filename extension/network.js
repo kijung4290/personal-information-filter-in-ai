@@ -100,4 +100,10 @@
       },
     });
   }
+
+  // 격리된 세계의 빈 drop은 페이지 세계에서 dataTransfer가 비어 보일 수 있어, 드롭 오버레이 초기화만 페이지 세계에서 수행한다.
+  addEventListener.call(doc, 'prompt-shield:reset-drag', () => {
+    const dz = doc.querySelector('[file-drop-zone], .xap-uploader-dropzone');
+    if (dz) dispatchEvent.call(dz, new DragEvent('drop', { bubbles: true, cancelable: true, composed: true, dataTransfer: new DataTransfer() }));
+  });
 })();

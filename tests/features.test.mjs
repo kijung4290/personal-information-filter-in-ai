@@ -263,32 +263,36 @@ try {
     return { page, shadow, open, press, drop };
   };
 
-  // Claude 모의 구조: input#chat-input-file-upload-onpage[data-testid=file-upload], 합성 drop 수신 시 오류 기록
-  const claudeMock = await mockHtml('https://claude.ai/new', '<!doctype html><meta charset="utf-8"><textarea></textarea><input id="chat-input-file-upload-onpage" data-testid="file-upload" type="file" multiple><script>window.got=[];window.rawDrop=0;document.getElementById("chat-input-file-upload-onpage").addEventListener("change",e=>{for(const f of e.target.files)window.got.push(f.name)});document.addEventListener("drop",()=>{window.rawDrop++});</script>');
+  // Claude 모의 구조: input#chat-input-file-upload-onpage[data-testid=file-upload], window dragend로 오버레이 해제, 합성 drop 수신 시 오류 기록
+  const claudeMock = await mockHtml('https://claude.ai/new', '<!doctype html><meta charset="utf-8"><textarea></textarea><input id="chat-input-file-upload-onpage" data-testid="file-upload" type="file" multiple><script>window.got=[];window.rawDrop=0;window.winDragEnd=0;document.getElementById("chat-input-file-upload-onpage").addEventListener("change",e=>{for(const f of e.target.files)window.got.push(f.name)});document.addEventListener("drop",()=>{window.rawDrop++});window.addEventListener("dragend",()=>{window.winDragEnd++});</script>');
   await claudeMock.drop('clean.txt', 'hello world');
   await until(() => claudeMock.page.run('got.length === 1'), 'Claude 깨끗한 드롭 첨부');
-  assert.deepEqual(await claudeMock.page.run('[got, rawDrop]'), [['clean.txt'], 0]);
+  assert.deepEqual(await claudeMock.page.run('[got, rawDrop, winDragEnd > 0]'), [['clean.txt'], 0, true]);
+  // 같은 파일을 연속으로 다시 끌어다 놓아도 input.value 초기화로 정상 전달
+  await claudeMock.drop('clean.txt', 'hello world');
+  await until(() => claudeMock.page.run('got.length === 2'), 'Claude 동일 파일 재드롭 첨부');
+  assert.deepEqual(await claudeMock.page.run('[got, rawDrop]'), [['clean.txt', 'clean.txt'], 0]);
   await claudeMock.drop('pii.txt', '연락처 010-2345-6789');
   await claudeMock.open();
   await claudeMock.press('올리지 않기');
   await sleep(150);
-  assert.deepEqual(await claudeMock.page.run('[got, rawDrop]'), [['clean.txt'], 0]);
+  assert.deepEqual(await claudeMock.page.run('[got, rawDrop]'), [['clean.txt', 'clean.txt'], 0]);
   await claudeMock.drop('pii2.txt', '연락처 010-2345-6789');
   await claudeMock.open();
   await claudeMock.press('그대로 올리기');
-  await until(() => claudeMock.page.run('got.length === 2'), 'Claude 검토 후 허용 첨부');
-  assert.deepEqual(await claudeMock.page.run('[got, rawDrop]'), [['clean.txt', 'pii2.txt'], 0]);
+  await until(() => claudeMock.page.run('got.length === 3'), 'Claude 검토 후 허용 첨부');
+  assert.deepEqual(await claudeMock.page.run('[got, rawDrop]'), [['clean.txt', 'clean.txt', 'pii2.txt'], 0]);
 
-  // Gemini 모의 구조: 여러 input.hidden-file-input 및 검토 도중 메뉴 입력 노드 제거 복구
-  const geminiMock = await mockHtml('https://gemini.google.com/app', '<!doctype html><meta charset="utf-8"><textarea></textarea><images-files-uploader><input id="menu" class="hidden-file-input" type="file" accept=".txt,.pdf" multiple></images-files-uploader><uploader><input id="media" class="hidden-file-input" type="file" accept="image/*,video/*" multiple><input id="doc" class="hidden-file-input" type="file" accept=".txt,.pdf" multiple></uploader><script>window.got=[];window.rawDrop=0;for(const id of ["menu","media","doc"])document.getElementById(id).addEventListener("change",e=>{for(const f of e.target.files)window.got.push(id+":"+f.name)});document.addEventListener("drop",()=>{window.rawDrop++});</script>');
+  // Gemini 모의 구조: 여러 input.hidden-file-input, [file-drop-zone] 빈 drop 초기화, 검토 도중 메뉴 입력 노드 제거 복구
+  const geminiMock = await mockHtml('https://gemini.google.com/app', '<!doctype html><meta charset="utf-8"><div file-drop-zone class="xap-uploader-dropzone"><textarea></textarea><images-files-uploader><input id="menu" class="hidden-file-input" type="file" accept=".txt,.pdf" multiple></images-files-uploader><uploader><input id="media" class="hidden-file-input" type="file" accept="image/*,video/*" multiple><input id="doc" class="hidden-file-input" type="file" accept=".txt,.pdf" multiple></uploader></div><script>window.got=[];window.rawDropWithFiles=0;window.resetDrops=0;for(const id of ["menu","media","doc"])document.getElementById(id).addEventListener("change",e=>{for(const f of e.target.files)window.got.push(id+":"+f.name)});document.querySelector(".xap-uploader-dropzone").addEventListener("drop",e=>{if(e.dataTransfer?.files?.length)window.rawDropWithFiles++;else if(e.dataTransfer)window.resetDrops++});</script>');
   await geminiMock.drop('clean_g.txt', 'normal note');
   await until(() => geminiMock.page.run('got.length === 1'), 'Gemini 깨끗한 드롭 첨부');
-  assert.deepEqual(await geminiMock.page.run('[got, rawDrop]'), [['doc:clean_g.txt'], 0]);
+  assert.deepEqual(await geminiMock.page.run('[got, rawDropWithFiles, resetDrops > 0]'), [['doc:clean_g.txt'], 0, true]);
   await geminiMock.drop('pii_g.txt', '김민수 010-3333-4444');
   await geminiMock.open();
   await geminiMock.press('그대로 올리기');
   await until(() => geminiMock.page.run('got.length === 2'), 'Gemini 검토 후 그대로 올리기 첨부');
-  assert.deepEqual(await geminiMock.page.run('[got, rawDrop]'), [['doc:clean_g.txt', 'doc:pii_g.txt'], 0]);
+  assert.deepEqual(await geminiMock.page.run('[got, rawDropWithFiles]'), [['doc:clean_g.txt', 'doc:pii_g.txt'], 0]);
   // 파일 선택 도중 menu 입력이 DOM에서 사라져도 live uploader 입력으로 전달
   const detachFile = path.join(root, 'detach_g.txt'); fs.writeFileSync(detachFile, '박영희 010-4444-5555');
   const { result: menuInput } = await geminiMock.page.call('Runtime.evaluate', { expression: 'document.getElementById("menu")' });
