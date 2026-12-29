@@ -117,29 +117,7 @@ async function checkTab() {
     !session.aiFilter ? t('현재 탭에서 파일 검토만 켜져 있습니다.') :
     !session.editor ? t('현재 탭에서 입력칸을 찾지 못했습니다.') :
     session.fileReview ? t('현재 탭에서 입력칸 검사 중') : t('현재 탭에서 AI 필터만 켜져 있습니다.');
-  $('availability').textContent = session?.count ? (ui.english ? `Linked placeholders: ${session.count} · Reloading this tab clears them.` : `연결된 가명 ${session.count}개 · 이 탭을 새로고침하면 지워집니다.`) : t('현재 대화에서 가린 글을 적용하거나 복사하면 복원할 수 있습니다.');
-  $('restore').disabled = $('forget').disabled = !session?.count;
 }
-function erase() { $('original').value = ''; $('result').hidden = true; }
-$('reply').oninput = erase;
-$('erase').onclick = () => { erase(); $('reply').value = ''; };
-$('restore').onclick = async () => {
-  erase();
-  const text = $('reply').value;
-  const data = await send({ type: 'restore', text, generation: session?.generation });
-  if (!data?.count || text !== $('reply').value) { say(t('이 대화와 일치하는 가명이 없습니다.'), true); return; }
-  $('result').hidden = false; $('original').value = data.result;
-  say((ui.english ? `Restored matches: ${data.count}` : `${data.count}곳을 복원했습니다.`));
-};
-$('forget').onclick = async () => {
-  $('erase').click();
-  if (await send({ type: 'forget' })) say(t('대화 연결을 지웠습니다.'));
-  await checkTab();
-};
-$('copy').onclick = async () => {
-  try { await navigator.clipboard.writeText($('original').value); say(t('복원한 글을 복사했습니다.')); }
-  catch { $('original').select(); say(t('선택한 글을 직접 복사하세요.'), true); }
-};
 $('openFiles').onclick = () => chrome.runtime.sendMessage({ type: 'filesPage' });
 
 async function drawStats() {
@@ -204,7 +182,7 @@ for (const button of document.querySelectorAll('nav button')) button.onclick = (
   for (const section of document.querySelectorAll('section')) section.hidden = section.id !== view;
   if (view === 'stats') drawStats();
   if (view === 'sites') drawSites();
-  if (view === 'work') checkTab(); else $('erase').click();
+  if (view === 'work') checkTab();
 };
 await checkTab();
 

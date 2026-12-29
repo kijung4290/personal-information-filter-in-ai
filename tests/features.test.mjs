@@ -106,14 +106,11 @@ try {
   await page.call('Page.bringToFront');
   const view = (name) => panel(`document.querySelector('[data-view="${name}"]').click()`);
   await view('work');
-  await until(() => panel('!document.getElementById("restore").disabled'), '가명 복원');
-  await panel('document.getElementById("reply").value="[이름2] 씨"; document.getElementById("restore").click()');
-  await until(() => panel('document.getElementById("original").value==="박민수 씨"'), '복원한 결과');
+  assert.equal(await panel('document.getElementById("restore")'), null);
+  assert.equal(await panel('document.getElementById("reply")'), null);
+  assert.equal(await panel('!!document.getElementById("openFiles")'), true);
   assert.equal(await run('sent'), 0);
-  await run('history.pushState(null,"","/c/two")');
-  await view('home'); await view('work');
-  await until(() => panel('document.getElementById("restore").disabled'), '다른 대화와 분리');
-  console.log('통과 실시간 표시·성명 선택·가린 글 미리보기·되돌리기·설정 창 복원·대화 분리');
+  console.log('통과 실시간 표시·성명 선택·가린 글 미리보기·되돌리기·가명 복원 제외 확인');
 
   await view('home');
   const mode = async (name) => { await panel(`document.querySelector('input[value="${name}"]').click()`); await sleep(250); };
@@ -177,12 +174,12 @@ try {
   assert.deepEqual(files.errors, []);
   console.log('통과 확장 전용 창에서 CSV 미리보기와 사본 다운로드');
 
-  // 새 언어로 바꿔도 열린 대화의 보호와 복원 기능이 유지되어야 한다.
+  // 새 언어로 바꿔도 열린 대화의 보호와 파일 사본 기능이 유지되어야 한다.
   const changeLanguage = (value) => panel(`document.querySelector('#language').value='${value}'; document.querySelector('#language').dispatchEvent(new Event('change', {bubbles:true}))`);
   await changeLanguage('en');
   await until(() => panel('document.documentElement.lang === "en"'), '영어 설정');
   assert.equal(await panel('document.querySelector("h1").textContent'), 'Personal Information Filter in AI');
-  await until(() => panel('document.querySelector("#availability").textContent.match(/[a-z]/) !== null'), '영어 복원 안내');
+  await until(() => panel('document.querySelector("[data-view=work]").textContent === "File tools"'), '영어 파일 사본 탭');
   assert.doesNotMatch(await panel('document.querySelector("main").textContent.replace("한국어","")'), /[가-힣]/);
   await write('test@example.com');
   await open();

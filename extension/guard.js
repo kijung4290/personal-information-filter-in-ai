@@ -5,7 +5,7 @@
   const { TYPES, detect, tagFor, clean } = globalThis.PromptShieldDetector;
   const { readFile } = globalThis.PromptShieldFiles;
   const { hasher } = globalThis.PromptShieldHash;
-  const { defaults, policy, mayPass, plan, replace, restore, rememberTags, record } = globalThis.PromptShieldReview;
+  const { defaults, policy, mayPass, plan, replace, record } = globalThis.PromptShieldReview;
   const { ask, toast, isOpen, status, close: closeDialog } = globalThis.PromptShieldDialog;
 
   const EDITOR = 'textarea, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]';
@@ -56,10 +56,10 @@
   /** 막았다고 알리고, 다음번에는 되도록 다시 읽어 본다. */
   function notReady() { toast(t('등록한 말을 아직 읽지 못해 막았습니다. 잠시 뒤 다시 해 보세요. 계속되면 Personal Information Filter in AI 설정을 열어 주세요.')); openVault().catch(() => {}); }
 
-  const approved = new Map(), recent = new Map(), cache = new Map(), restored = new Map();
+  const approved = new Map(), recent = new Map(), cache = new Map();
   let tags = new Map(), generation = 0, route = location.pathname + location.search + location.hash, sentAt = 0;
   function clearSession() {
-    generation++; tags.clear(); restored.clear(); cache.clear(); recent.clear(); approved.clear();
+    generation++; tags.clear(); cache.clear(); recent.clear(); approved.clear();
     closeDialog(); sentAt = 0;
   }
   function checkRoute() {
@@ -75,9 +75,7 @@
   chrome.runtime.onMessage.addListener((m, sender, reply) => {
     if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('popup.html')) return;
     checkRoute();
-    if (m.type === 'forget') { clearSession(); refresh(); reply(true); }
-    if (m.type === 'status') reply({ ready: connected(), disabled: offSite(), aiFilter: aiOn(), fileReview: fileOn(), editor: !!editors().length, count: restored.size, generation });
-    if (m.type === 'restore' && typeof m.text === 'string' && generation === m.generation) reply(restore(m.text, restored));
+    if (m.type === 'status') reply({ ready: connected(), disabled: offSite(), aiFilter: aiOn(), fileReview: fileOn(), editor: !!editors().length });
   });
   const alive = (map, value) => map.get(value) > Date.now();
   const flat = (s) => clean(s).replace(/\s+/g, ' ').trim();
@@ -229,7 +227,7 @@
     const unchanged = () => { checkRoute(); return generation === session && reviews.every((r) => r.editor.isConnected && textOf(r.editor) === r.text); };
     const save = () => {
       tags = new Map(result.book);
-      rememberTags(result.changes, restored); record('mask');
+      record('mask');
     };
     const answer = await ask({
       title: manual ? t('보내기 전에 가릴 내용을 확인하세요') : t('개인정보가 들어 있어 전송을 멈췄습니다'),

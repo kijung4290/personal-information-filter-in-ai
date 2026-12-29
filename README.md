@@ -8,7 +8,7 @@ Claude·ChatGPT·Gemini에 개인정보가 든 글이나 파일을 보내려 하
 
 AI가 "개인정보라 답할 수 없습니다"라고 거절해도 내용은 이미 서버로 전송된 뒤입니다. 그래서 전송되기 전에 내 PC에서 먼저 거릅니다. 다른 프로그램에 붙여넣어 검사받을 필요 없이, 평소 쓰던 화면에서 그대로 작동합니다.
 
-> **시험판(0.6.5)입니다.** 놓치는 경우가 있으니 [막지 못하는 것](#막지-못하는-것)과 [확인한 범위](#확인한-범위)를 먼저 읽고, 지어낸 이름과 번호로 시험해 본 뒤 쓰세요.
+> **시험판(0.6.6)입니다.** 놓치는 경우가 있으니 [막지 못하는 것](#막지-못하는-것)과 [확인한 범위](#확인한-범위)를 먼저 읽고, 지어낸 이름과 번호로 시험해 본 뒤 쓰세요.
 
 ![개인정보가 있어 전송을 멈춘 확인 창(시험용 화면, 지어낸 이름과 번호)](docs/dialog.png)
 
@@ -21,14 +21,14 @@ AI가 "개인정보라 답할 수 없습니다"라고 거절해도 내용은 이
 - **탐지 범위는 두 언어에서 같습니다.** 한국어 이름과 국내 번호 중심의 규칙을 사용합니다. 영어 이름이나 해외 주소·전화번호를 놓칠 수 있습니다. 반드시 가려야 할 표현은 **꼭 막을 말**에 추가하세요.
 - 크롬 확장 관리 화면의 이름은 두 언어에서 같고, 설명은 크롬 표시 언어를 따릅니다.
 
-## 0.6.5 주요 기능
+## 0.6.6 주요 기능
 
 기존 폴더를 옮겼다면 이전 확장을 끄고 새 경로에서 다시 로드하세요. 경로가 바뀌면 별도 확장으로 등록되어 설정을 다시 지정해야 할 수 있습니다.
 
 - **AI 필터 · 파일 검토 분리 설정** — 설정 상단에서 **AI 필터**(질문 입력·전송·요청 검사)와 **파일 검토**(파일 선택·드래그·붙여넣기 검사)를 따로 켜고 끌 수 있습니다. 기본값은 둘 다 켜짐이며, 열린 탭과 방패 상태 문구에 바로 반영됩니다.
 - **드래그 첨부 안정화** — Claude·Gemini·ChatGPT에서 끌어다 놓은 파일을 검사한 뒤 해당 채팅의 첨부 입력으로 한 번만 전달해, 검토 후 허용·깨끗한 파일 첨부가 정상 동작하도록 개선했습니다.
 - **보내기 전에 확인** — 화면 오른쪽 아래 방패를 누르면 전송하지 않고 검사할 수 있습니다. 원문과 가린 글을 비교하고, 가릴 항목만 선택하세요.
-- **복원·파일** — 현재 대화의 가명을 확장 창에서 복원하거나, PC에서 가린 문서 사본을 만듭니다.
+- **파일 사본** — PC에서 개인정보를 가린 문서 사본을 만듭니다. (원래 값으로 되돌리는 가명 복원 기능은 제공하지 않습니다.)
 - **사회복지·엄격 모드** — 사례·요양번호와 건강·수급 정보도 검사합니다.
 - **사이트** — 기본 세 사이트를 개별로 켜고 끌 수 있습니다. Copilot, Perplexity, Google AI Studio, NotebookLM, Grok은 허용한 사이트에만 적용하는 시험 기능입니다.
 - **통계** — 오늘 전송을 멈춘 항목 수, 이번 달 가림·파일 검사 횟수와 종류별 건수를 PC에서 확인하거나 지울 수 있습니다.
@@ -36,7 +36,7 @@ AI가 "개인정보라 답할 수 없습니다"라고 거절해도 내용은 이
 [개인정보 처리 안내](docs/PRIVACY.md) · [제출 준비와 권한 설명](docs/STORE.md)
 
 ## 설치
-1. [GitHub 릴리스](https://github.com/kijung4290/personal-information-filter-in-ai/releases/latest)에서 **personal-information-filter-in-ai-0.6.5.zip**을 받아 계속 사용할 폴더에 압축을 풉니다.
+1. [GitHub 릴리스](https://github.com/kijung4290/personal-information-filter-in-ai/releases/latest)에서 **personal-information-filter-in-ai-0.6.6.zip**을 받아 계속 사용할 폴더에 압축을 풉니다.
 2. 크롬 주소창에 `chrome://extensions`를 입력하고 오른쪽 위 **개발자 모드**를 켭니다.
 3. **압축해제된 확장 프로그램을 로드합니다**를 누르고 **manifest.json이 바로 보이는 폴더**를 고릅니다. 소스 코드 ZIP을 받았다면 그 안의 `extension` 폴더입니다.
 4. 이미 열려 있던 Claude·ChatGPT·Gemini 탭을 새로고침합니다.
@@ -65,15 +65,6 @@ AI가 "개인정보라 답할 수 없습니다"라고 거절해도 내용은 이
 
 **방패**에 ‘입력칸 검사 중’, ‘AI 필터 중 · 파일 꺼짐’, ‘파일 검토 중’, ‘검사 꺼짐’, ‘개인정보’, ‘전송 제한’, ‘보호 꺼짐’ 등이 표시됩니다. 입력칸을 찾지 못하거나 보호 확인이 필요하다고 나오면 새로고침한 뒤 가상 자료로 확인하세요. 방패는 모든 전송 경로를 검증했다는 표시가 아닙니다.
 
-### AI 답변에 원래 이름 넣기
-
-1. 확인 창에서 가린 글을 적용하거나 복사합니다. AI에 보낼 내용과 가명을 확인합니다.
-2. AI의 답변을 직접 복사합니다. 같은 대화 탭에서 확장 아이콘 → **복원·파일**을 열고 붙여 넣습니다.
-3. **결과 확인**을 눌러 이름이 맞는지 검토한 뒤 필요한 경우에만 복사합니다. 확장이 복원한 내용을 사이트에 입력하지 않습니다. 복사한 글은 클립보드에 남습니다.
-4. 마치면 **대화 연결 지우기**를 누릅니다. 탭 새로고침·닫기 및 다른 대화 주소로 이동할 때 연결이 사라집니다. 첫 질문 직후 대화 주소가 생길 때는 이어질 수 있습니다. 주소가 그대로인 화면에서 다른 상담으로 넘어갈 때는 직접 지우세요.
-
-표시를 AI가 바꾼 경우와 고위험 번호·비밀키는 복원되지 않습니다. 연결이 없는 표시는 그대로 남습니다. 가명만으로 사람을 정확히 식별할 수 없으므로 다른 대화의 답변을 섞지 마세요.
-
 ### 파일을 올릴 때
 파일은 전송을 누르기 전, 고르는 순간 올라갑니다. 그래서 고르기·끌어다 놓기·붙여넣기를 먼저 멈추고 검사합니다.
 
@@ -90,7 +81,7 @@ AI가 "개인정보라 답할 수 없습니다"라고 거절해도 내용은 이
 
 ### 가린 사본 저장
 
-**복원·파일 → 파일 작업 창 열기** 또는 업로드 확인 창의 **사본 만들기 열기**를 누릅니다. 확장 전용 창에서 원본을 다시 선택합니다. 사본을 만들 때는 평소에 끈 종류와 예외를 포함해 모든 검사를 적용합니다. 파일을 자동으로 AI 사이트에 첨부하지 않습니다.
+**파일 사본 → 파일 작업 창 열기** 또는 업로드 확인 창의 **사본 만들기 열기**를 누릅니다. 확장 전용 창에서 원본을 다시 선택합니다. 사본을 만들 때는 평소에 끈 종류와 예외를 포함해 모든 검사를 적용합니다. 파일을 자동으로 AI 사이트에 첨부하지 않습니다.
 
 ![가상 CSV의 개인정보를 가린 사본 미리보기](docs/files.png)
 
@@ -139,7 +130,7 @@ AI가 아니라 정해진 규칙(번호 형식, 앞뒤 단어, 흔한 이름)으
 ## 데이터는 어디에 저장되나
 | 데이터 | 위치 | 없어지는 때 |
 |---|---|---|
-| 입력한 글, 찾은 개인정보, `[이름1]`과 실제 이름의 연결 | 탭의 메모리(파일로 저장 안 함) | 대화 연결 삭제, 다른 대화로 이동, 탭 종료 또는 새로고침 |
+| 입력한 글, 찾은 개인정보 | 탭의 메모리(파일로 저장 안 함, 복원 목록 미보관) | 다른 대화로 이동, 탭 종료 또는 새로고침 |
 | 검사하지 않을 말, "개인정보 아님"을 누른 값 | 이 PC의 크롬 저장소에 **원문 없이 지문(HMAC-SHA-256)만** | 설정에서 지우거나 확장을 삭제할 때 |
 | 꼭 막을 말 | 이 PC의 크롬 저장소에 **AES-256-GCM으로 암호화해서** | 설정에서 지우거나 확장을 삭제할 때 |
 | 보호 통계 | 오늘·이번 달 단위의 횟수와 종류별 건수 | 통계에서 지우거나 다음 기간 집계 시 덮어씀 |
@@ -182,7 +173,7 @@ Personal Information Filter in AI is a beta Chrome extension that checks drafts 
 
 ### Install and choose a language
 
-1. In Chrome 130 or later, download **personal-information-filter-in-ai-0.6.5.zip** from [Releases](https://github.com/kijung4290/personal-information-filter-in-ai/releases/latest) and extract it to a permanent folder.
+1. In Chrome 130 or later, download **personal-information-filter-in-ai-0.6.6.zip** from [Releases](https://github.com/kijung4290/personal-information-filter-in-ai/releases/latest) and extract it to a permanent folder.
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`. For a source archive, select its `extension` subfolder.
 3. Reload open AI tabs. Open Personal Information Filter in AI from the Extensions menu and select **English** at the top. Korean is the initial setting. Chrome saves your preference locally. Reopen any existing file tools tab after switching.
 4. To update, replace the files in the same folder and click **Reload** on the extension card. Reload the AI tabs too.
@@ -195,11 +186,10 @@ Drag the shield to move it. Open **Settings** next to it and choose **Protection
 
 Under **Protection**, toggle **AI filter** (prompts, input & requests) and **File review** (file picker, drag & paste) independently. Both are enabled by default and sync immediately across open tabs and the shield status. Choose **Standard**, **Social work** for additional case and care identifiers, or **Strict** to ignore exceptions and block incompletely scanned files. Add organization names and aliases to **Always block**, one per line. **Sites** lets you disable protection or grant access to optional sites. Reload affected tabs after changes.
 
-### Restore a reply or save a copy
+### Save a masked copy
 
-- In the same chat tab, open **Restore & files**, paste the reply and choose **Preview**. Check the restored text before copying. Reloading, closing or changing chats clears the mapping. Switching languages keeps existing placeholders. Secrets and high-risk numbers cannot be restored.
-- Choose **Restore & files → Open file tools** to create a masked copy without uploading it. Check matches, unreadable sections and the preview before saving. Excel copies keep cell text only. PDF, HWP and image copies contain extracted text. Inspect the saved file before sharing it.
-- Checks can miss text in images, unsupported formats and requests after site changes. A clean scan does not guarantee privacy. **Stats** stores counts on this device when enabled. [Privacy details in Korean](docs/PRIVACY.md).
+- Choose **File tools → Open file tools** to create a masked copy without uploading it. Check matches, unreadable sections and the preview before saving. Excel copies keep cell text only. PDF, HWP and image copies contain extracted text. Inspect the saved file before sharing it.
+- Placeholder restoration is not stored or provided. Checks can miss text in images, unsupported formats and requests after site changes. A clean scan does not guarantee privacy. **Stats** stores counts on this device when enabled. [Privacy details in Korean](docs/PRIVACY.md).
 
 ## 문의 · Contact
 
@@ -217,7 +207,7 @@ Under **Protection**, toggle **AI filter** (prompts, input & requests) and **Fil
 | `extension/files.js` | 첨부 파일에서 글자 꺼내기(오피스·한글 문서) |
 | `extension/reader.html`, `reader.js` | 외부 접속이 막힌 곳에서 PDF와 사진 읽기 |
 | `extension/vendor/` | 외부 라이브러리와 라이선스 |
-| `extension/review.js` | 모드별 기준, 가림·복원 계획과 통계 |
+| `extension/review.js` | 모드별 기준, 가림 계획과 통계 |
 | `extension/files.html`, `file-page.js`, `export.js` | PC에서 가린 사본 만들기 |
 | `extension/dialog.js` | 확인 창과 알림 |
 | `extension/locale.js`, `extension/_locales/` | 화면 문구와 크롬 확장 정보 번역 |

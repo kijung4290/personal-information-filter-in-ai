@@ -15,7 +15,7 @@
       </select><span id="version"></span></header>
     <div id="state" role="status">현재 탭을 확인하고 있습니다.</div>
     <nav aria-label="기능">
-      <button data-view="home" aria-pressed="true">보호 설정</button><button data-view="work">복원·파일</button><button data-view="sites">사이트</button><button data-view="stats">통계</button>
+      <button data-view="home" aria-pressed="true">보호 설정</button><button data-view="work">파일 사본</button><button data-view="sites">사이트</button><button data-view="stats">통계</button>
     </nav>
     <section id="home">
       <div class="toggles" role="group" aria-label="보호 기능">
@@ -62,17 +62,7 @@
       <button id="reset" type="button" hidden>등록한 말을 비우고 다시 시작</button>
     </section>
     <section id="work" hidden>
-      <h2>이 대화의 가명 복원</h2>
-      <p id="availability"></p>
-      <textarea id="reply" aria-label="가명이 포함된 AI 답변" placeholder="AI 답변에서 [이름1] 등이 포함된 문장을 복사해 여기에 붙여 넣으세요." rows="3" spellcheck="false" autocomplete="off"></textarea>
-      <div class="row"><button class="primary" id="restore">결과 확인</button><button id="forget">대화 연결 지우기</button></div>
-      <div id="result" hidden>
-        <label for="original">복원한 글 · 이름이 맞는지 확인하세요</label>
-        <textarea id="original" rows="4" readonly spellcheck="false"></textarea>
-        <div class="row"><button id="copy">복원한 글 복사</button><button id="erase">글 지우기</button></div>
-      </div>
-      <p>복원 결과는 이 창에만 표시됩니다. 복사한 글은 클립보드에 남습니다. 비밀키와 고위험 번호는 복원하지 않습니다.</p>
-      <hr><h2>파일 사본 만들기</h2>
+      <h2>파일 사본 만들기</h2>
       <p>파일을 PC에서 읽고 개인정보를 가려 새 파일로 저장합니다. AI 사이트에 첨부되지 않습니다.</p>
       <button id="openFiles" class="primary">파일 작업 창 열기</button>
     </section>

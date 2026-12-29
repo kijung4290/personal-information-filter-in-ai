@@ -38,31 +38,10 @@
     }
     return out + text.slice(pos);
   }
-  // 복원 목록에는 실제로 가린 항목만 넣는다. 비밀번호와 고위험 번호는 복원하지 않는다.
-  function rememberTags(changes, restored) {
-    for (const s of changes) {
-      if (!s.use || TYPES[s.type].hard || restored.has(s.tag)) continue;
-      const full = s.choices?.find((c) => c.tag === s.tag)?.value;
-      if (!full && s.type === 'name' && clean(s.value).length === 2) {
-        const longer = changes.find((c) => c.tag === s.tag && c.use && clean(c.value).length === 3);
-        if (longer) { restored.set(s.tag, longer.value); continue; }
-      }
-      restored.set(s.tag, full || s.value);
-    }
-  }
-  function restore(text, values) {
-    let count = 0;
-    const result = text.replace(/\[[가-힣A-Za-z]+\d+\]/g, (token) => {
-      if (!values.has(token)) return token;
-      count++;
-      return values.get(token);
-    });
-    return { result, count };
-  }
   function record(kind, found = [], files = 0) {
     const types = {};
     for (const { type } of found) types[type] = (types[type] || 0) + 1;
     try { chrome.runtime.sendMessage({ type: 'stats', kind, types, files }).catch(() => {}); } catch { /* 갱신된 탭에서는 집계 생략 */ }
   }
-  globalThis.PromptShieldReview = { defaults, policy, mayPass, plan, replace, rememberTags, restore, record };
+  globalThis.PromptShieldReview = { defaults, policy, mayPass, plan, replace, record };
 })();

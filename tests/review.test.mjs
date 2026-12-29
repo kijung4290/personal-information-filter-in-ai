@@ -7,7 +7,9 @@ import '../extension/review.js';
 import '../extension/files.js';
 import '../extension/export.js';
 const { detect } = globalThis.PromptShieldDetector;
-const { replace, plan, defaults, policy, mayPass, rememberTags, restore } = globalThis.PromptShieldReview;
+const { replace, plan, defaults, policy, mayPass } = globalThis.PromptShieldReview;
+assert.equal(globalThis.PromptShieldReview.restore, undefined);
+assert.equal(globalThis.PromptShieldReview.rememberTags, undefined);
 const { readFile, locator } = globalThis.PromptShieldFiles;
 const { build, prepare } = globalThis.PromptShieldExport;
 const strict = { ...defaults, mode: 'strict', off: ['phone', 'name', 'sensitive'] };
@@ -19,9 +21,6 @@ assert.deepEqual(changes.map((s) => s.tag), ['[이름1]', '[이름2]', '[이름3
 assert.equal(changes[2].choices.length, 2);
 changes[2].tag = changes[2].choices[1].tag;
 assert.equal(replace(input, changes), '[이름1] 씨와 [이름2] 씨, [이름2]가 먼저 왔습니다.');
-const lookup = new Map();
-rememberTags(changes, lookup);
-assert.deepEqual(restore('[이름2] 님, [이름4]', lookup), { result: '박민수 님, [이름4]', count: 1 });
 assert.equal(plan(find('김민수 씨'), book).changes[0].tag, '[이름1]');
 const phones = plan(find('010-0000-0000 / 01000000000 / +82 10 0000 0000 / 033-0000-0000'));
 assert.deepEqual(phones.changes.map((s) => s.tag), ['[전화번호1]', '[전화번호1]', '[전화번호1]', '[전화번호2]']);
@@ -31,7 +30,7 @@ assert.equal(replace(sensitive, checked), '[이름1] 씨의 [민감정보1] 진�
 checked[1].use = false;
 assert.equal(replace(sensitive, checked), '[이름1] 씨의 치매 진단');
 assert.throws(() => replace('다른 내용', checked));
-console.log('통과 동명이인 선택·복원, 연락처 정규화, 선택한 항목만 변경');
+console.log('통과 동명이인 선택, 연락처 정규화, 선택한 항목만 변경');
 
 const cases = '사례번호 WJ-2026-000123\n고객관리번호 2016-사례-0007\n장기요양인정번호 L1234567890';
 assert.deepEqual(find(cases), []);
@@ -46,11 +45,9 @@ assert.equal(mayPass(strict, find('김민수 씨', strict)), false);
 assert.equal(find('성명: 김민수\n010-0000-0000\n치매', strict).length, 3);
 const hard = detect('520418-1234567', { allowed: () => true });
 assert.equal(hard.length, 1);
-rememberTags(plan(hard).changes, lookup);
-assert.equal(restore('[주민번호1]', lookup).count, 0);
 assert.equal(mayPass(defaults, hard), false);
 assert.equal(mayPass(defaults, detect('가상기관', { custom: ['가상기관'] })), false);
-console.log('통과 모드별 검사와 허용 조건, 고위험 항목 복원 금지');
+console.log('통과 모드별 검사와 허용 조건, 가명 복원 기능 미포함');
 
 const csv = '성명,연락처,비고\r\n김민수,010-0000-0000,"=1+1"\r\n박영희,033-0000-0000,"두 줄,\n메모"';
 const data = await readFile(new File([csv], '명단.csv'));
@@ -81,13 +78,10 @@ assert.doesNotMatch(masked.text, /김민수|010-|WJ-|치매/);
 if (process.argv[2]) fs.writeFileSync(process.argv[2], Buffer.from(await blob.arrayBuffer()));
 console.log('통과 CSV 수식·여러 줄, PDF 위치, 엑셀 여러 시트 저장 후 다시 읽기');
 
-const mixed = new Map();
 const korean = plan(find('first@example.com'));
-rememberTags(korean.changes, mixed);
+assert.equal(korean.changes[0].tag, '[이메일1]');
 globalThis.PromptShieldLocale.set('en');
 const english = plan(find('second@example.com'), korean.book);
-rememberTags(english.changes, mixed);
+assert.equal(english.changes[0].tag, '[Email2]');
 globalThis.PromptShieldLocale.set('ko');
-assert.deepEqual(restore('[이메일1] [Email2] [Email3]', mixed),
-  { result: 'first@example.com second@example.com [Email3]', count: 2 });
-console.log('통과 언어 변경 전후의 가명을 함께 복원');
+console.log('통과 언어 변경 후 영문 표시 번호 이어 가기');
