@@ -108,7 +108,7 @@ async function site(name) {
     if (isReading !== reading) return;
     out.length = 0; await tab.run('window.sent = []; window.failed = false; window.uploads = []');
     try { await fn(); console.log('통과', name, title); }
-    catch (e) { failures.push(`${name} ${title}`); console.log('실패', name, title, '\n   ', String(e.message).split('\n').slice(0, 10).join('\n    '), '\n    나간 요청:', out, '\n    상태:', await tab.run(`JSON.stringify({ open: PromptShieldDialog.isOpen(), focus: document.activeElement.outerHTML.slice(0, 90), hasFocus: document.hasFocus(), text: document.querySelector('#editor').innerText.slice(0, 60) })`, '프롬프트 쉴드'), '위치:', e.stack.split('\n').filter((l) => l.includes('chrome.test')).map((l) => l.match(/:(\d+:\d+)/)?.[1]).join(' ')); if (await isOpen()) await tab.key('Escape'); }
+    catch (e) { failures.push(`${name} ${title}`); console.log('실패', name, title, '\n   ', String(e.message).split('\n').slice(0, 10).join('\n    '), '\n    나간 요청:', out, '\n    상태:', await tab.run(`JSON.stringify({ open: PromptShieldDialog.isOpen(), focus: document.activeElement.outerHTML.slice(0, 90), hasFocus: document.hasFocus(), text: document.querySelector('#editor').innerText.slice(0, 60) })`, 'Personal Information Filter in AI'), '위치:', e.stack.split('\n').filter((l) => l.includes('chrome.test')).map((l) => l.match(/:(\d+:\d+)/)?.[1]).join(' ')); if (await isOpen()) await tab.key('Escape'); }
   };
   // 닫힌 shadow DOM은 페이지에서 볼 수 없으므로 DevTools로만 읽는다.
   const inside = async (fn, ...args) => {

@@ -143,7 +143,7 @@ try {
   const changeLanguage = (value) => panel(`document.querySelector('#language').value='${value}'; document.querySelector('#language').dispatchEvent(new Event('change', {bubbles:true}))`);
   await changeLanguage('en');
   await until(() => panel('document.documentElement.lang === "en"'), '영어 설정');
-  assert.equal(await panel('document.querySelector("h1").textContent'), 'Prompt Shield');
+  assert.equal(await panel('document.querySelector("h1").textContent'), 'Personal Information Filter in AI');
   await until(() => panel('document.querySelector("#availability").textContent.match(/[a-z]/) !== null'), '영어 복원 안내');
   assert.doesNotMatch(await panel('document.querySelector("main").textContent.replace("한국어","")'), /[가-힣]/);
   await write('test@example.com');
@@ -159,7 +159,7 @@ try {
   await popup.call('Page.reload');
   await until(() => panel('document.documentElement.lang === "en" && !document.querySelector("#language").disabled').catch(() => false), '영어 유지');
   await changeLanguage('ko');
-  await until(() => panel('document.querySelector("h1").textContent === "프롬프트 쉴드"'), '한국어 복귀');
+  await until(() => panel('document.documentElement.lang === "ko" && document.querySelector("nav button").textContent === "보호 설정"'), '한국어 복귀');
   console.log('통과 언어 저장·열린 탭 전환·영어 경고와 파일 가림·한국어 복귀');
 
   // 권한이 이미 주어진 경우를 임시 프로필의 시험용 복사본에서 검증한다.

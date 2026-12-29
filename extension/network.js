@@ -21,7 +21,7 @@
     const ok = dispatchEvent.call(doc, new NativeEvent('prompt-shield:out', { cancelable: true, detail: stringify({ prompt, query: url.search, bodies, unread }) }));
     removeEventListener.call(doc, 'prompt-shield:ack', ack);
     if (alive) return ok;
-    if (prompt) alert('프롬프트 쉴드가 작동하지 않아 전송을 막았습니다. 페이지를 새로고침해 주세요.\nPrompt Shield is unavailable. Sending was blocked. Reload the page.');
+    if (prompt) alert('Personal Information Filter in AI가 작동하지 않아 전송을 막았습니다. 페이지를 새로고침해 주세요.\nPersonal Information Filter in AI is unavailable. Sending was blocked. Reload the page.');
     return !prompt; // 검사기가 답하지 않으면 보내지 않는다
   }
 

@@ -1,8 +1,7 @@
 // 확장 자체의 고정 문구만 번역한다. 사용자 입력과 파일 내용은 번역하지 않는다.
 globalThis.PromptShieldLocale = (() => {
   const messages = {
-    "프롬프트 쉴드 설정": "Prompt Shield settings",
-    "프롬프트 쉴드": "Prompt Shield",
+    "Personal Information Filter in AI 설정": "Personal Information Filter in AI settings",
     "현재 탭을 확인하고 있습니다.": "Checking the current tab…",
     "기능": "Sections",
     "보호 설정": "Protection",
@@ -51,7 +50,7 @@ globalThis.PromptShieldLocale = (() => {
     "전송을 멈춘 시점마다 발견한 항목을 셉니다. 같은 글을 다시 시도하면 중복 집계됩니다. 내용과 사이트는 기록하지 않습니다.": "Each blocked attempt counts, including retries. No content or site names are logged.",
     "이 PC에 횟수만 저장": "Save counts on this device",
     "통계 지우기": "Clear stats",
-    "가린 사본 만들기 · 프롬프트 쉴드": "Create a masked copy · Prompt Shield",
+    "가린 사본 만들기 · Personal Information Filter in AI": "Create a masked copy · Personal Information Filter in AI",
     "이 PC에서만 검사": "Local scan only",
     "가린 사본 만들기": "Create a masked copy",
     "원본을 여기에서 선택하세요. AI 사이트에 첨부되지 않습니다. 예외 설정과 관계없이 모든 종류를 검사합니다.": "Choose an original file. All categories are checked regardless of exceptions. Nothing is attached to your chat.",
@@ -120,7 +119,7 @@ globalThis.PromptShieldLocale = (() => {
     "변경했습니다. 해당 탭을 새로고침하세요.": "Updated. Reload the affected tab.",
     "권한 변경이 취소되었습니다.": "Permission change canceled.",
     "권한을 변경하지 못했습니다.": "Could not change permissions.",
-    "프롬프트 쉴드 · 입력한 글 확인": "Prompt Shield · Review draft",
+    "Personal Information Filter in AI · 입력한 글 확인": "Personal Information Filter in AI · Review draft",
     "원문": "Original",
     "가린 글": "Masked",
     "같은 이름을 구분해 주세요": "Choose the correct person",
@@ -137,7 +136,7 @@ globalThis.PromptShieldLocale = (() => {
     "그대로 보내기": "Send as is",
     "등록한 말을 읽지 못함": "Cannot read saved terms",
     "저장해 둔 ‘꼭 막을 말’을 읽을 수 없어 비웠습니다. 설정에서 다시 등록해 주세요.": "Unreadable blocked terms were cleared. Add them again in settings.",
-    "등록한 말을 아직 읽지 못해 막았습니다. 잠시 뒤 다시 해 보세요. 계속되면 프롬프트 쉴드 설정을 열어 주세요.": "Sending blocked while terms load. Try again shortly or open Prompt Shield settings.",
+    "등록한 말을 아직 읽지 못해 막았습니다. 잠시 뒤 다시 해 보세요. 계속되면 Personal Information Filter in AI 설정을 열어 주세요.": "Sending blocked while terms load. Try again shortly or open Personal Information Filter in AI settings.",
     "전송을 한 번 더 눌러 주세요.": "Press Send again.",
     "기다리는 동안 글이 바뀌어 보내지 않았습니다. 다시 전송해 주세요.": "Draft changed. Nothing sent. Try again.",
     "보내기 전에 가릴 내용을 확인하세요": "Review what to mask before sending",

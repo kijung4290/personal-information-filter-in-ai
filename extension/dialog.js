@@ -71,7 +71,7 @@
     mount();
     badge ??= button('', () => {});
     badge.className = 'badge ' + level;
-    badge.title = t('프롬프트 쉴드 · 입력한 글 확인');
+    badge.title = t('Personal Information Filter in AI · 입력한 글 확인');
     badge.onclick = open;
     if (badge.textContent !== title) badge.replaceChildren(icon(), title);
     if (!badge.isConnected) root.append(badge);
@@ -166,7 +166,7 @@
       }));
       const body = make('div', { className: 'body' }, groups);
       if (reviews) { body.append(previews); render(); }
-      dialog.append(make('header', {}, make('div', { className: 'strap' }, icon(), t('프롬프트 쉴드')),
+      dialog.append(make('header', {}, make('div', { className: 'strap' }, icon(), 'Personal Information Filter in AI'),
         make('h2', { textContent: title, id: 'title' }), make('p', { textContent: text })), body, make('footer', {}, ...buttons));
       dialog.setAttribute('aria-labelledby', 'title');
       dialog.addEventListener('cancel', () => finish('cancel'));

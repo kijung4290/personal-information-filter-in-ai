@@ -52,7 +52,7 @@
   opening.then(({ lost }) => { if (lost) toast(t('저장해 둔 ‘꼭 막을 말’을 읽을 수 없어 비웠습니다. 설정에서 다시 등록해 주세요.')); }, () => {});
   const allowed = (value) => settings.mode !== 'strict' && vault.allow.size > 0 && vault.allow.has(hash(value));
   /** 막았다고 알리고, 다음번에는 되도록 다시 읽어 본다. */
-  function notReady() { toast(t('등록한 말을 아직 읽지 못해 막았습니다. 잠시 뒤 다시 해 보세요. 계속되면 프롬프트 쉴드 설정을 열어 주세요.')); openVault().catch(() => {}); }
+  function notReady() { toast(t('등록한 말을 아직 읽지 못해 막았습니다. 잠시 뒤 다시 해 보세요. 계속되면 Personal Information Filter in AI 설정을 열어 주세요.')); openVault().catch(() => {}); }
 
   const approved = new Map(), recent = new Map(), cache = new Map(), restored = new Map();
   let tags = new Map(), generation = 0, route = location.pathname + location.search + location.hash, sentAt = 0;

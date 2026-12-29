@@ -1,6 +1,6 @@
-# 프롬프트 쉴드 · Prompt Shield
+# Personal Information Filter in AI
 
-[한국어 설치 방법](#설치) · [English guide](#english-guide) · [Download ZIP](https://github.com/kijung4290/prompt-shield/releases/latest)
+[한국어 설치 방법](#설치) · [English guide](#english-guide) · [Download ZIP](https://github.com/kijung4290/personal-information-filter-in-ai/releases/latest)
 
 **Switch to English** by opening the extension and choosing **English** from the **한국어** menu at the top.
 
@@ -8,7 +8,7 @@ Claude·ChatGPT·Gemini에 개인정보가 든 글이나 파일을 보내려 하
 
 AI가 "개인정보라 답할 수 없습니다"라고 거절해도 내용은 이미 서버로 전송된 뒤입니다. 그래서 전송되기 전에 내 PC에서 먼저 거릅니다. 다른 프로그램에 붙여넣어 검사받을 필요 없이, 평소 쓰던 화면에서 그대로 작동합니다.
 
-> **시험판(0.6.0)입니다.** 놓치는 경우가 있으니 [막지 못하는 것](#막지-못하는-것)과 [확인한 범위](#확인한-범위)를 먼저 읽고, 지어낸 이름과 번호로 시험해 본 뒤 쓰세요.
+> **시험판(0.6.1)입니다.** 놓치는 경우가 있으니 [막지 못하는 것](#막지-못하는-것)과 [확인한 범위](#확인한-범위)를 먼저 읽고, 지어낸 이름과 번호로 시험해 본 뒤 쓰세요.
 
 ![개인정보가 있어 전송을 멈춘 확인 창(시험용 화면, 지어낸 이름과 번호)](docs/dialog.png)
 
@@ -19,9 +19,11 @@ AI가 "개인정보라 답할 수 없습니다"라고 거절해도 내용은 이
 - 설정, 입력칸의 방패, 확인 창과 새로 여는 파일 작업 창에 적용됩니다. 이미 열어 둔 파일 작업 창은 작업을 마친 뒤 다시 여세요.
 - 새로 가리는 값은 영어에서 `[Name1]`, `[Phone1]`처럼 표시됩니다. 같은 대화에서 이미 만든 표시는 언어를 바꿔도 유지됩니다.
 - **탐지 범위는 두 언어에서 같습니다.** 한국어 이름과 국내 번호 중심의 규칙을 사용합니다. 영어 이름이나 해외 주소·전화번호를 놓칠 수 있습니다. 반드시 가려야 할 표현은 **꼭 막을 말**에 추가하세요.
-- 크롬 확장 관리 화면의 이름과 설명은 크롬 표시 언어를 따릅니다.
+- 크롬 확장 관리 화면의 이름은 두 언어에서 같고, 설명은 크롬 표시 언어를 따릅니다.
 
-## 0.6.0 주요 기능
+## 0.6.1 주요 기능
+
+기존 폴더를 옮겼다면 이전 확장을 끄고 새 경로에서 다시 로드하세요. 경로가 바뀌면 별도 확장으로 등록되어 설정을 다시 지정해야 할 수 있습니다.
 
 - **보내기 전에 확인** — 화면 왼쪽 아래 방패를 누르면 전송하지 않고 검사할 수 있습니다. 원문과 가린 글을 비교하고, 가릴 항목만 선택하세요.
 - **복원·파일** — 현재 대화의 가명을 확장 창에서 복원하거나, PC에서 가린 문서 사본을 만듭니다.
@@ -32,7 +34,7 @@ AI가 "개인정보라 답할 수 없습니다"라고 거절해도 내용은 이
 [개인정보 처리 안내](docs/PRIVACY.md) · [제출 준비와 권한 설명](docs/STORE.md)
 
 ## 설치
-1. [GitHub 릴리스](https://github.com/kijung4290/prompt-shield/releases/latest)에서 **prompt-shield-0.6.0.zip**을 받아 계속 사용할 폴더에 압축을 풉니다.
+1. [GitHub 릴리스](https://github.com/kijung4290/personal-information-filter-in-ai/releases/latest)에서 **personal-information-filter-in-ai-0.6.1.zip**을 받아 계속 사용할 폴더에 압축을 풉니다.
 2. 크롬 주소창에 `chrome://extensions`를 입력하고 오른쪽 위 **개발자 모드**를 켭니다.
 3. **압축해제된 확장 프로그램을 로드합니다**를 누르고 **manifest.json이 바로 보이는 폴더**를 고릅니다. 소스 코드 ZIP을 받았다면 그 안의 `extension` 폴더입니다.
 4. 이미 열려 있던 Claude·ChatGPT·Gemini 탭을 새로고침합니다.
@@ -94,7 +96,7 @@ AI가 "개인정보라 답할 수 없습니다"라고 거절해도 내용은 이
 - 인식이 불완전한 부분과 표에서 틀어진 행을 확인하고 원본과 대조하세요. 저장 후에도 사본에 개인정보가 남아 있을 수 있습니다.
 
 ### 설정
-크롬 오른쪽 위 확장프로그램 목록에서 **프롬프트 쉴드**를 누릅니다.
+크롬 오른쪽 위 확장프로그램 목록에서 **Personal Information Filter in AI**를 누릅니다.
 
 | 보호 모드 | 검사 기준 |
 |---|---|
@@ -173,13 +175,13 @@ AI가 아니라 정해진 규칙(번호 형식, 앞뒤 단어, 흔한 이름)으
 
 ## English guide
 
-Prompt Shield is a beta Chrome extension that checks drafts and attachments locally on ChatGPT, Claude and Gemini. Detection focuses on Korean personal data. English names, international phone numbers and addresses may be missed. Try fictional examples first.
+Personal Information Filter in AI is a beta Chrome extension that checks drafts and attachments locally on ChatGPT, Claude and Gemini. Detection focuses on Korean personal data. English names, international phone numbers and addresses may be missed. Try fictional examples first.
 
 ### Install and choose a language
 
-1. In Chrome 130 or later, download **prompt-shield-0.6.0.zip** from [Releases](https://github.com/kijung4290/prompt-shield/releases/latest) and extract it to a permanent folder.
+1. In Chrome 130 or later, download **personal-information-filter-in-ai-0.6.1.zip** from [Releases](https://github.com/kijung4290/personal-information-filter-in-ai/releases/latest) and extract it to a permanent folder.
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`. For a source archive, select its `extension` subfolder.
-3. Reload open AI tabs. Open Prompt Shield from the Extensions menu and select **English** at the top. Korean is the initial setting. Chrome saves your preference locally. Reopen any existing file tools tab after switching.
+3. Reload open AI tabs. Open Personal Information Filter in AI from the Extensions menu and select **English** at the top. Korean is the initial setting. Chrome saves your preference locally. Reopen any existing file tools tab after switching.
 4. To update, replace the files in the same folder and click **Reload** on the extension card. Reload the AI tabs too.
 
 ### Review a draft

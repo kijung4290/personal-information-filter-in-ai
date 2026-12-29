@@ -7,7 +7,7 @@ import subprocess
 root = Path(__file__).resolve().parents[1]
 source = root / "extension"
 manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
-output = root / "dist" / f"prompt-shield-{manifest['version']}.zip"
+output = root / "dist" / f"personal-information-filter-in-ai-{manifest['version']}.zip"
 output.parent.mkdir(exist_ok=True)
 
 paths = subprocess.check_output(["git", "ls-files", "-z", "--", "extension"], cwd=root)

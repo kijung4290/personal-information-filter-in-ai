@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "프롬프트 쉴드"
+    "message": "Personal Information Filter in AI"
   },
   "appDescription": {
     "message": "AI에 글과 파일을 보내기 전에 개인정보를 찾아 가립니다. 대화별 가명 복원과 문서 사본 만들기를 이 PC에서 처리합니다."

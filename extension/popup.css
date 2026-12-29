@@ -59,7 +59,7 @@ output { display:block; min-height:28px; padding:6px 0; color:var(--good); font-
 .panel { font-size:16px; }
 .panel main { width:580px; padding:20px 26px 10px; }
 .panel.tab main { width:760px; max-width:100%; }
-.panel h1 { font-size:23px; }
+.panel h1 { font-size:20px; }
 .panel h2 { font-size:18px; margin:18px 0 9px; }
 .panel :is(#state,nav button,label,p,button,output) { font-size:15px; }
 .panel :is(header span,summary span,h2 span) { font-size:14px; }
