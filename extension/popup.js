@@ -22,7 +22,7 @@ function drawSettings() {
   document.querySelector('input[name=mode][value=' + settings.mode + ']').checked = true;
   $('allowSend').checked = effective.allowSend; $('allowSend').disabled = effective.strict;
   $('sensitiveAlone').checked = effective.sensitiveAlone; $('sensitiveAlone').disabled = effective.welfare;
-  for (const id of ['showBadge', 'countStats']) $(id).checked = settings[id];
+  for (const id of ['aiFilter', 'fileReview', 'showBadge', 'countStats']) $(id).checked = settings[id];
   for (const box of document.querySelectorAll('#types input')) {
     box.checked = !effective.off.includes(box.value);
     box.disabled = effective.strict || (effective.welfare && box.value === 'sensitive');
@@ -40,7 +40,13 @@ function drawPosition(value) {
 }
 drawPosition(settings.badgePosition);
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.badgePosition) drawPosition(changes.badgePosition.newValue ?? 'br');
+  if (area !== 'local') return;
+  if (changes.badgePosition) drawPosition(changes.badgePosition.newValue ?? 'br');
+  let changed = false;
+  for (const k of ['aiFilter', 'fileReview', 'disabledSites']) {
+    if (changes[k]) { settings[k] = changes[k].newValue ?? defaults[k]; changed = true; }
+  }
+  if (changed) { drawSettings(); checkTab(); }
 });
 $('badgePosition').onchange = async event => {
   try {
@@ -79,8 +85,8 @@ document.addEventListener('change', async ({ target }) => {
   drawSettings();
   const { off, allowSend, sensitiveAlone } = settings;
   const patch = target.name === 'mode' ? { mode: settings.mode } :
-    ['countStats', 'showBadge'].includes(target.id) ? { [target.id]: target.checked } : { off, allowSend, sensitiveAlone };
-  try { await chrome.storage.local.set(patch); say(t('저장했습니다')); } catch { say(t('저장하지 못했습니다. 창을 다시 여세요.'), true); }
+    ['aiFilter', 'fileReview', 'countStats', 'showBadge'].includes(target.id) ? { [target.id]: target.checked } : { off, allowSend, sensitiveAlone };
+  try { await chrome.storage.local.set(patch); say(t('저장했습니다')); if (['aiFilter', 'fileReview'].includes(target.id)) { await new Promise((r) => setTimeout(r, 40)); await checkTab(); } } catch { say(t('저장하지 못했습니다. 창을 다시 여세요.'), true); }
 });
 // 적자마자 창을 닫아도 남도록 기다리지 않고 저장한다
 $('custom').addEventListener('input', () => {
@@ -103,11 +109,14 @@ let session;
 async function checkTab() {
   [active] = await chrome.tabs.query({ active: true, currentWindow: true });
   session = await send({ type: 'status' });
-  $('state').className = session?.ready && !session.disabled && session.editor ? 'ready' : '';
+  $('state').className = session?.ready && !session.disabled && ((session.aiFilter && session.editor) || (!session.aiFilter && session.fileReview)) ? 'ready' : '';
   $('state').textContent = !session ? t('지원 사이트 탭에서 열거나 새로고침하세요.') :
     session.disabled ? t('이 사이트는 보호가 꺼져 있습니다.') :
+    !session.aiFilter && !session.fileReview ? t('AI 필터와 파일 검토가 모두 꺼져 있습니다.') :
     !session.ready ? t('보호 상태를 확인할 수 없습니다. 탭을 새로고침하세요.') :
-    session.editor ? t('현재 탭에서 입력칸 검사 중') : t('현재 탭에서 입력칸을 찾지 못했습니다.');
+    !session.aiFilter ? t('현재 탭에서 파일 검토만 켜져 있습니다.') :
+    !session.editor ? t('현재 탭에서 입력칸을 찾지 못했습니다.') :
+    session.fileReview ? t('현재 탭에서 입력칸 검사 중') : t('현재 탭에서 AI 필터만 켜져 있습니다.');
   $('availability').textContent = session?.count ? (ui.english ? `Linked placeholders: ${session.count} · Reloading this tab clears them.` : `연결된 가명 ${session.count}개 · 이 탭을 새로고침하면 지워집니다.`) : t('현재 대화에서 가린 글을 적용하거나 복사하면 복원할 수 있습니다.');
   $('restore').disabled = $('forget').disabled = !session?.count;
 }

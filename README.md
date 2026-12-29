@@ -8,7 +8,7 @@ Claude·ChatGPT·Gemini에 개인정보가 든 글이나 파일을 보내려 하
 
 AI가 "개인정보라 답할 수 없습니다"라고 거절해도 내용은 이미 서버로 전송된 뒤입니다. 그래서 전송되기 전에 내 PC에서 먼저 거릅니다. 다른 프로그램에 붙여넣어 검사받을 필요 없이, 평소 쓰던 화면에서 그대로 작동합니다.
 
-> **시험판(0.6.3)입니다.** 놓치는 경우가 있으니 [막지 못하는 것](#막지-못하는-것)과 [확인한 범위](#확인한-범위)를 먼저 읽고, 지어낸 이름과 번호로 시험해 본 뒤 쓰세요.
+> **시험판(0.6.4)입니다.** 놓치는 경우가 있으니 [막지 못하는 것](#막지-못하는-것)과 [확인한 범위](#확인한-범위)를 먼저 읽고, 지어낸 이름과 번호로 시험해 본 뒤 쓰세요.
 
 ![개인정보가 있어 전송을 멈춘 확인 창(시험용 화면, 지어낸 이름과 번호)](docs/dialog.png)
 
@@ -21,10 +21,12 @@ AI가 "개인정보라 답할 수 없습니다"라고 거절해도 내용은 이
 - **탐지 범위는 두 언어에서 같습니다.** 한국어 이름과 국내 번호 중심의 규칙을 사용합니다. 영어 이름이나 해외 주소·전화번호를 놓칠 수 있습니다. 반드시 가려야 할 표현은 **꼭 막을 말**에 추가하세요.
 - 크롬 확장 관리 화면의 이름은 두 언어에서 같고, 설명은 크롬 표시 언어를 따릅니다.
 
-## 0.6.3 주요 기능
+## 0.6.4 주요 기능
 
 기존 폴더를 옮겼다면 이전 확장을 끄고 새 경로에서 다시 로드하세요. 경로가 바뀌면 별도 확장으로 등록되어 설정을 다시 지정해야 할 수 있습니다.
 
+- **AI 필터 · 파일 검토 분리 설정** — 설정 상단에서 **AI 필터**(질문 입력·전송·요청 검사)와 **파일 검토**(파일 선택·드래그·붙여넣기 검사)를 따로 켜고 끌 수 있습니다. 기본값은 둘 다 켜짐이며, 열린 탭과 방패 상태 문구에 바로 반영됩니다.
+- **드래그 첨부 안정화** — Claude·Gemini·ChatGPT에서 끌어다 놓은 파일을 검사한 뒤 해당 채팅의 첨부 입력으로 한 번만 전달해, 검토 후 허용·깨끗한 파일 첨부가 정상 동작하도록 개선했습니다.
 - **보내기 전에 확인** — 화면 오른쪽 아래 방패를 누르면 전송하지 않고 검사할 수 있습니다. 원문과 가린 글을 비교하고, 가릴 항목만 선택하세요.
 - **복원·파일** — 현재 대화의 가명을 확장 창에서 복원하거나, PC에서 가린 문서 사본을 만듭니다.
 - **사회복지·엄격 모드** — 사례·요양번호와 건강·수급 정보도 검사합니다.
@@ -34,7 +36,7 @@ AI가 "개인정보라 답할 수 없습니다"라고 거절해도 내용은 이
 [개인정보 처리 안내](docs/PRIVACY.md) · [제출 준비와 권한 설명](docs/STORE.md)
 
 ## 설치
-1. [GitHub 릴리스](https://github.com/kijung4290/personal-information-filter-in-ai/releases/latest)에서 **personal-information-filter-in-ai-0.6.3.zip**을 받아 계속 사용할 폴더에 압축을 풉니다.
+1. [GitHub 릴리스](https://github.com/kijung4290/personal-information-filter-in-ai/releases/latest)에서 **personal-information-filter-in-ai-0.6.4.zip**을 받아 계속 사용할 폴더에 압축을 풉니다.
 2. 크롬 주소창에 `chrome://extensions`를 입력하고 오른쪽 위 **개발자 모드**를 켭니다.
 3. **압축해제된 확장 프로그램을 로드합니다**를 누르고 **manifest.json이 바로 보이는 폴더**를 고릅니다. 소스 코드 ZIP을 받았다면 그 안의 `extension` 폴더입니다.
 4. 이미 열려 있던 Claude·ChatGPT·Gemini 탭을 새로고침합니다.
@@ -61,7 +63,7 @@ AI가 "개인정보라 답할 수 없습니다"라고 거절해도 내용은 이
 
 **방패 위치 바꾸기** — 기본 위치는 오른쪽 아래입니다. 방패의 상태 문구를 원하는 곳으로 끌면 이 PC의 다른 보호 탭에도 적용됩니다. 방패 옆 **설정 → 보호 설정 → 방패 위치**에서 네 모서리를 선택하거나 **오른쪽 아래 (기본)**로 되돌리세요. 방패가 숨겨져 있으면 확장 아이콘에서 **화면에 실시간 검사 상태 표시**를 켜세요.
 
-**방패**에 ‘입력칸 검사 중’, ‘개인정보’, ‘전송 제한’, ‘보호 꺼짐’ 등이 표시됩니다. 입력칸을 찾지 못하거나 보호 확인이 필요하다고 나오면 새로고침한 뒤 가상 자료로 확인하세요. 방패는 모든 전송 경로를 검증했다는 표시가 아닙니다.
+**방패**에 ‘입력칸 검사 중’, ‘AI 필터 중 · 파일 꺼짐’, ‘파일 검토 중’, ‘검사 꺼짐’, ‘개인정보’, ‘전송 제한’, ‘보호 꺼짐’ 등이 표시됩니다. 입력칸을 찾지 못하거나 보호 확인이 필요하다고 나오면 새로고침한 뒤 가상 자료로 확인하세요. 방패는 모든 전송 경로를 검증했다는 표시가 아닙니다.
 
 ### AI 답변에 원래 이름 넣기
 
@@ -167,8 +169,7 @@ AI가 아니라 정해진 규칙(번호 형식, 앞뒤 단어, 흔한 이름)으
 - 크롬에서 기본 세 사이트의 모의 화면으로 전송·붙여넣기·요청·파일 검사를 시험했습니다. 추가 다섯 서비스는 허용된 시험용 프로필에서 각 주소에 모의 화면을 띄워 일반 입력칸과 임시 저장을 확인했습니다. 실제 서비스에 연결한 검증은 아닙니다.
 - 추가 사이트는 일반 편집기·버튼·파일·붙여넣기 및 입력칸의 값이 요청에 섞이는 경우를 검사합니다. 별도의 질문 본문 분석은 기존 세 사이트에서 식별하는 요청 경로에만 적용합니다.
 - 파일 읽기: 실제 한글(HWP) 문서 35개와 PDF 13개를 모두 읽음. 사진 글자 인식은 지어낸 신청서(기울고 흐린 사진 포함)로만 확인해, 실제 스캔본에서는 정확도가 더 낮을 수 있음
-- 실제 Gemini(로그인하지 않은 화면): 엔터와 마우스 전송이 멈추고, 가린 글로 바뀌는 것을 확인. 다만 질문이 나가는 통로를 확인하지 못해, 요청 단계(작동 방식 3번)가 실제 Gemini에서도 막는지는 모름
-- 실제 ChatGPT·Claude: 아직 확인하지 못함
+- 실제 서비스(Claude·Gemini·ChatGPT): 가상 시험 파일(개인정보 없는 파일 및 `test@example.com` 예시)로 드래그 첨부, 검토 후 허용·취소·중복 방지, AI 필터/파일 검토 개별 끄기 시 방패 상태 및 독립 동작을 질문 전송 없이 확인했습니다. 실제 OS 파일 탐색기에서의 마우스 드래그나 실제 질문 전송 경로 전체는 환경별로 다를 수 있습니다.
 
 ## 이용약관과 상표
 개인이 만든 도구이며 지원 사이트 운영사의 승인이나 보증을 받지 않았습니다. 제품 이름은 각 회사의 상표이며, 어디에서 작동하는지 설명하려고만 썼습니다.
@@ -181,7 +182,7 @@ Personal Information Filter in AI is a beta Chrome extension that checks drafts 
 
 ### Install and choose a language
 
-1. In Chrome 130 or later, download **personal-information-filter-in-ai-0.6.3.zip** from [Releases](https://github.com/kijung4290/personal-information-filter-in-ai/releases/latest) and extract it to a permanent folder.
+1. In Chrome 130 or later, download **personal-information-filter-in-ai-0.6.4.zip** from [Releases](https://github.com/kijung4290/personal-information-filter-in-ai/releases/latest) and extract it to a permanent folder.
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`. For a source archive, select its `extension` subfolder.
 3. Reload open AI tabs. Open Personal Information Filter in AI from the Extensions menu and select **English** at the top. Korean is the initial setting. Chrome saves your preference locally. Reopen any existing file tools tab after switching.
 4. To update, replace the files in the same folder and click **Reload** on the extension card. Reload the AI tabs too.
@@ -192,7 +193,7 @@ Type `Contact test@example.com` in a supported chat and click the shield in the 
 
 Drag the shield to move it. Open **Settings** next to it and choose **Protection → Shield position** to pick a corner or reset to **Bottom right (default)**. The position is saved locally across protected tabs.
 
-Under **Protection**, choose **Standard**, **Social work** for additional case and care identifiers, or **Strict** to ignore exceptions and block incompletely scanned files. Add organization names and aliases to **Always block**, one per line. **Sites** lets you disable protection or grant access to optional sites. Reload affected tabs after changes.
+Under **Protection**, toggle **AI filter** (prompts, input & requests) and **File review** (file picker, drag & paste) independently. Both are enabled by default and sync immediately across open tabs and the shield status. Choose **Standard**, **Social work** for additional case and care identifiers, or **Strict** to ignore exceptions and block incompletely scanned files. Add organization names and aliases to **Always block**, one per line. **Sites** lets you disable protection or grant access to optional sites. Reload affected tabs after changes.
 
 ### Restore a reply or save a copy
 

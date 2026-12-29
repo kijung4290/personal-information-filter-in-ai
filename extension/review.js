@@ -1,7 +1,7 @@
 // 화면·첨부파일·설정 창에서 동일한 검사 기준을 쓴다.
 (() => {
   const { TYPES, tagFor, choicesFor, keyOf, clean } = globalThis.PromptShieldDetector;
-  const defaults = { language: 'ko', mode: 'normal', off: [], allowSend: true, sensitiveAlone: false, showBadge: true, countStats: true, disabledSites: [] };
+  const defaults = { language: 'ko', mode: 'normal', aiFilter: true, fileReview: true, off: [], allowSend: true, sensitiveAlone: false, showBadge: true, countStats: true, disabledSites: [] };
   function policy(prefs) {
     const strict = prefs.mode === 'strict', welfare = strict || prefs.mode === 'welfare';
     return {

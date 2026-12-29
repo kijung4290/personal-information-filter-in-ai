@@ -200,6 +200,116 @@ try {
   await until(() => panel('document.documentElement.lang === "ko" && document.querySelector("nav button").textContent === "보호 설정"'), '한국어 복귀');
   console.log('통과 언어 저장·열린 탭 전환·영어 경고와 파일 가림·한국어 복귀');
 
+  // AI 필터와 파일 검토 분리 토글 검증(기본 둘 다 켬, 독립 동작, 열린 탭·방패 안내, 수동 사본 유지)
+  await view('home');
+  await mode('normal');
+  await run('document.querySelector("textarea").value=""; window.sent=0; window.uploaded=0; window.dropped=[]; window.pasted=[]; document.addEventListener("drop",e=>{e.preventDefault();for(const f of e.dataTransfer.files)window.dropped.push(f.name)}); document.addEventListener("paste",e=>{for(const f of e.clipboardData?.files??[])window.pasted.push(f.name)})');
+  assert.equal(await panel('document.querySelector("#aiFilter").checked && document.querySelector("#fileReview").checked'), true);
+  // 1) AI 필터 끄기, 파일 검토 켜기
+  await panel('document.querySelector("#aiFilter").click()');
+  await until(() => shadow('this.querySelector(".badge")?.textContent === "파일 검토 중"'), '방패 파일 검토 중');
+  await until(() => second.shadow('this.querySelector(".badge")?.textContent === "파일 검토 중"'), '다른 탭 파일 검토 중');
+  await write('성명: 김민수 010-1234-5678');
+  assert.equal(await run('sent'), 1);
+  assert.equal(await run('fetch("/draft",{method:"POST",body:"김민수 010-1234-5678"}).then(()=>true,()=>false)'), true);
+  await choose(page, '분리테스트.txt', '성명: 김민수 010-1234-5678');
+  await open();
+  await press('올리지 않기');
+  assert.equal(await run('uploaded'), 0);
+  // 2) AI 필터 켜기, 파일 검토 끄기
+  await panel('document.querySelector("#aiFilter").click(); document.querySelector("#fileReview").click()');
+  await until(() => shadow('this.querySelector(".badge")?.textContent.includes("AI 필터 중") || this.querySelector(".badge")?.textContent.includes("개인정보")'), '방패 AI 필터만 켬');
+  await run('document.querySelector("textarea").value=""');
+  await until(() => shadow('this.querySelector(".badge")?.textContent === "AI 필터 중 · 파일 꺼짐"'), '방패 파일 꺼짐 안내');
+  await write('성명: 김민수 010-1234-5678');
+  await open();
+  await press('돌아가서 고치기');
+  assert.equal(await run('sent'), 1);
+  await choose(page, '파일통과.txt', '성명: 김민수 010-1234-5678');
+  await until(() => run('uploaded === 1'), '파일 검토 꺼짐 시 선택 통과');
+  await run('(()=>{const d=new DataTransfer();d.items.add(new File(["성명: 김민수 010-1234-5678"],"드롭통과.txt",{type:"text/plain"}));document.body.dispatchEvent(new DragEvent("drop",{dataTransfer:d,bubbles:true,cancelable:true}))})()');
+  await until(() => run('dropped.includes("드롭통과.txt")'), '파일 검토 꺼짐 시 드롭 통과');
+  await run('(()=>{const d=new DataTransfer();d.items.add(new File(["성명: 김민수 010-1234-5678"],"붙여넣기통과.txt",{type:"text/plain"}));document.body.dispatchEvent(new ClipboardEvent("paste",{clipboardData:d,bubbles:true,cancelable:true}))})()');
+  await until(() => run('pasted.includes("붙여넣기통과.txt")'), '파일 검토 꺼짐 시 붙여넣기 통과');
+  // 3) 둘 다 끄기 + 영어 방패 안내 + 수동 파일 사본 유지
+  await panel('document.querySelector("#aiFilter").click()');
+  await until(() => shadow('this.querySelector(".badge")?.textContent === "검사 꺼짐"'), '방패 검사 꺼짐');
+  await changeLanguage('en');
+  await until(() => shadow('this.querySelector(".badge")?.textContent === "Checks off"'), '영어 방패 검사 꺼짐');
+  await choose(files, '수동사본.csv', '성명,연락처\n박영희,010-9999-8888');
+  await until(() => files.run('document.getElementById("preview").textContent.includes("[Name1]") || document.getElementById("preview").textContent.includes("[이름1]")'), '둘 다 꺼도 수동 사본 유지');
+  await changeLanguage('ko');
+  await panel('document.querySelector("#aiFilter").click(); document.querySelector("#fileReview").click()');
+  await run('document.querySelector("textarea").value=""');
+  await until(() => shadow('this.querySelector(".badge")?.textContent === "입력칸 검사 중"'), '둘 다 다시 켜기');
+  console.log('통과 AI 필터·파일 검토 독립 토글, 열린 탭 동기화, 방패 안내, 수동 파일 사본 유지');
+
+  // Claude·Gemini·ChatGPT 실제 첨부 입력 구조에 맞춘 드래그 첨부 및 입력 교체 검증(모의 DOM)
+  const mockHtml = async (origin, html) => {
+    const page = await browser.open(origin, (r) => r.url === origin ? { type: 'text/html', body: html } : { body: '{}' });
+    await until(() => page.run('document.readyState === "complete"').catch(() => false), '모의 화면 ' + origin);
+    const shadow = async (expr) => {
+      const { root } = await page.call('DOM.getDocument', { depth: -1, pierce: true });
+      const find = (n) => n.nodeName === 'PROMPT-SHIELD' ? n.shadowRoots[0] : n.children?.map(find).find(Boolean);
+      const host = find(root); if (!host) return undefined;
+      const { object } = await page.call('DOM.resolveNode', { backendNodeId: host.backendNodeId });
+      const data = await page.call('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: 'function(){return ' + expr + '}', returnByValue: true });
+      return data.result.value;
+    };
+    const open = () => until(() => shadow('!!this.querySelector("dialog[open]")'), '확인 창 ' + origin);
+    const press = (label) => shadow(`[...this.querySelectorAll("button")].find(b=>b.textContent===${JSON.stringify(label)}).click()`);
+    const drop = (name, text, type = 'text/plain') => page.run(`(()=>{const d=new DataTransfer();d.items.add(new File([${JSON.stringify(text)}],${JSON.stringify(name)},{type:${JSON.stringify(type)}}));document.body.dispatchEvent(new DragEvent("drop",{dataTransfer:d,bubbles:true,cancelable:true}))})()`);
+    await until(() => shadow('this.querySelector(".badge")?.textContent === "입력칸 검사 중"'), '모의 방패 ' + origin);
+    return { page, shadow, open, press, drop };
+  };
+
+  // Claude 모의 구조: input#chat-input-file-upload-onpage[data-testid=file-upload], 합성 drop 수신 시 오류 기록
+  const claudeMock = await mockHtml('https://claude.ai/new', '<!doctype html><meta charset="utf-8"><textarea></textarea><input id="chat-input-file-upload-onpage" data-testid="file-upload" type="file" multiple><script>window.got=[];window.rawDrop=0;document.getElementById("chat-input-file-upload-onpage").addEventListener("change",e=>{for(const f of e.target.files)window.got.push(f.name)});document.addEventListener("drop",()=>{window.rawDrop++});</script>');
+  await claudeMock.drop('clean.txt', 'hello world');
+  await until(() => claudeMock.page.run('got.length === 1'), 'Claude 깨끗한 드롭 첨부');
+  assert.deepEqual(await claudeMock.page.run('[got, rawDrop]'), [['clean.txt'], 0]);
+  await claudeMock.drop('pii.txt', '연락처 010-2345-6789');
+  await claudeMock.open();
+  await claudeMock.press('올리지 않기');
+  await sleep(150);
+  assert.deepEqual(await claudeMock.page.run('[got, rawDrop]'), [['clean.txt'], 0]);
+  await claudeMock.drop('pii2.txt', '연락처 010-2345-6789');
+  await claudeMock.open();
+  await claudeMock.press('그대로 올리기');
+  await until(() => claudeMock.page.run('got.length === 2'), 'Claude 검토 후 허용 첨부');
+  assert.deepEqual(await claudeMock.page.run('[got, rawDrop]'), [['clean.txt', 'pii2.txt'], 0]);
+
+  // Gemini 모의 구조: 여러 input.hidden-file-input 및 검토 도중 메뉴 입력 노드 제거 복구
+  const geminiMock = await mockHtml('https://gemini.google.com/app', '<!doctype html><meta charset="utf-8"><textarea></textarea><images-files-uploader><input id="menu" class="hidden-file-input" type="file" accept=".txt,.pdf" multiple></images-files-uploader><uploader><input id="media" class="hidden-file-input" type="file" accept="image/*,video/*" multiple><input id="doc" class="hidden-file-input" type="file" accept=".txt,.pdf" multiple></uploader><script>window.got=[];window.rawDrop=0;for(const id of ["menu","media","doc"])document.getElementById(id).addEventListener("change",e=>{for(const f of e.target.files)window.got.push(id+":"+f.name)});document.addEventListener("drop",()=>{window.rawDrop++});</script>');
+  await geminiMock.drop('clean_g.txt', 'normal note');
+  await until(() => geminiMock.page.run('got.length === 1'), 'Gemini 깨끗한 드롭 첨부');
+  assert.deepEqual(await geminiMock.page.run('[got, rawDrop]'), [['doc:clean_g.txt'], 0]);
+  await geminiMock.drop('pii_g.txt', '김민수 010-3333-4444');
+  await geminiMock.open();
+  await geminiMock.press('그대로 올리기');
+  await until(() => geminiMock.page.run('got.length === 2'), 'Gemini 검토 후 그대로 올리기 첨부');
+  assert.deepEqual(await geminiMock.page.run('[got, rawDrop]'), [['doc:clean_g.txt', 'doc:pii_g.txt'], 0]);
+  // 파일 선택 도중 menu 입력이 DOM에서 사라져도 live uploader 입력으로 전달
+  const detachFile = path.join(root, 'detach_g.txt'); fs.writeFileSync(detachFile, '박영희 010-4444-5555');
+  const { result: menuInput } = await geminiMock.page.call('Runtime.evaluate', { expression: 'document.getElementById("menu")' });
+  await geminiMock.page.call('DOM.setFileInputFiles', { objectId: menuInput.objectId, files: [detachFile] });
+  await geminiMock.open();
+  await geminiMock.page.run('document.getElementById("menu").remove()');
+  await geminiMock.press('그대로 올리기');
+  await until(() => geminiMock.page.run('got.length === 3'), 'Gemini 노드 교체 복구 첨부');
+  assert.equal(await geminiMock.page.run('got[2]'), 'doc:detach_g.txt');
+
+  // ChatGPT 모의 구조: form 안의 4개 파일 입력 중 accept="" 다중 입력 선택
+  const gptMock = await mockHtml('https://chatgpt.com/', '<!doctype html><meta charset="utf-8"><form><textarea></textarea><input id="cam" class="hidden" type="file" accept="image/*"><input id="vid" class="hidden" type="file" accept="image/*,video/*" multiple><input id="pic" class="hidden" type="file" accept="image/*" multiple><input id="all" class="hidden" type="file" accept="" multiple></form><script>window.got=[];window.rawDrop=0;for(const id of ["cam","vid","pic","all"])document.getElementById(id).addEventListener("change",e=>{for(const f of e.target.files)window.got.push(id+":"+f.name)});document.addEventListener("drop",()=>{window.rawDrop++});</script>');
+  await gptMock.drop('clean_c.txt', 'normal note');
+  await until(() => gptMock.page.run('got.length === 1'), 'ChatGPT 깨끗한 드롭 첨부');
+  await gptMock.drop('pii_c.txt', '이철수 010-5555-6666');
+  await gptMock.open();
+  await gptMock.press('그대로 올리기');
+  await until(() => gptMock.page.run('got.length === 2'), 'ChatGPT 검토 후 허용 첨부');
+  assert.deepEqual(await gptMock.page.run('[got, rawDrop]'), [['all:clean_c.txt', 'all:pii_c.txt'], 0]);
+  console.log('통과 Claude·Gemini·ChatGPT 모의 구조 드래그 첨부, 중복 방지, 입력 노드 교체 복구');
+
   // 권한이 이미 주어진 경우를 임시 프로필의 시험용 복사본에서 검증한다.
   const copy = path.join(root, 'optional'); fs.cpSync(here, copy, { recursive: true });
   const file = path.join(copy, 'manifest.json'), manifest = JSON.parse(fs.readFileSync(file));

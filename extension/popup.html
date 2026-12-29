@@ -18,6 +18,10 @@
       <button data-view="home" aria-pressed="true">보호 설정</button><button data-view="work">복원·파일</button><button data-view="sites">사이트</button><button data-view="stats">통계</button>
     </nav>
     <section id="home">
+      <div class="toggles" role="group" aria-label="보호 기능">
+        <label><input type="checkbox" id="aiFilter"><span><b>AI 필터</b><small>질문 입력·전송·요청 검사</small></span></label>
+        <label><input type="checkbox" id="fileReview"><span><b>파일 검토</b><small>파일 선택·드래그·붙여넣기 검사</small></span></label>
+      </div>
       <div class="position-row">
         <label for="badgePosition">방패 위치</label>
         <select id="badgePosition">

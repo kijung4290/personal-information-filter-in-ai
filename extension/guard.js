@@ -17,6 +17,8 @@
   // 설정을 읽기 전에는 모두 검사하는 기본값으로 움직인다.
   let settings = { ...defaults }, loaded = false;
   const offSite = () => settings.disabledSites.includes(location.hostname);
+  const aiOn = () => !offSite() && settings.aiFilter !== false;
+  const fileOn = () => !offSite() && settings.fileReview !== false;
   const connected = () => !!vault && loaded && !!chrome.runtime?.id &&
     !document.dispatchEvent(new CustomEvent('prompt-shield:probe', { cancelable: true }));
   const prefs = chrome.storage.local.get(defaults).then((s) => {
@@ -74,7 +76,7 @@
     if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('popup.html')) return;
     checkRoute();
     if (m.type === 'forget') { clearSession(); refresh(); reply(true); }
-    if (m.type === 'status') reply({ ready: connected(), disabled: offSite(), editor: !!editors().length, count: restored.size, generation });
+    if (m.type === 'status') reply({ ready: connected(), disabled: offSite(), aiFilter: aiOn(), fileReview: fileOn(), editor: !!editors().length, count: restored.size, generation });
     if (m.type === 'restore' && typeof m.text === 'string' && generation === m.generation) reply(restore(m.text, restored));
   });
   const alive = (map, value) => map.get(value) > Date.now();
@@ -187,7 +189,7 @@
   }
 
   function holdSend(event, list, button) {
-    if (offSite()) return;
+    if (!aiOn()) return;
     if (!vault) { if (list.some((e) => textOf(e).trim())) { stop(event); sendWhenReady(list, button); } return; }
     if (check(list, button)) stop(event);
   }
@@ -284,19 +286,31 @@
     if (offSite()) {
       status(t('보호 꺼짐'), 'idle', () => toast(t('설정의 사이트 탭에서 이 사이트의 보호를 켤 수 있습니다.'))); return;
     }
+    const ai = aiOn(), file = fileOn();
+    if (!ai && !file) {
+      status(t('검사 꺼짐'), 'idle', () => toast(t('설정에서 AI 필터나 파일 검토를 켤 수 있습니다.'))); return;
+    }
+    const ready = connected();
+    if (!ai) {
+      const [label, tone] = !ready ? [t('보호 확인 필요'), 'idle'] : [t('파일 검토 중'), ''];
+      status(label, tone, () => {
+        if (!ready) { if (!vault) notReady(); else toast(t('요청 감시 상태를 확인할 수 없습니다. 새로고침하세요.')); return; }
+        toast(t('파일 검토만 켜져 있습니다. AI 필터는 설정에서 켤 수 있습니다.'));
+      });
+      return;
+    }
     const visible = editors();
     const blocked = visible.flatMap((e) => inspect(textOf(e)));
-    const ready = connected();
     const limited = !mayPass(settings, blocked);
     const [label, tone] = !ready ? [t('보호 확인 필요'), 'idle'] :
       !visible.length ? [t('입력칸 확인 필요'), 'idle'] :
       blocked.length ? [(ui.english ? `${limited ? 'Restricted' : 'Matches'}: ${blocked.length}` : `${limited ? '전송 제한' : '개인정보'} ${blocked.length}건`), limited ? 'danger' : 'warn'] :
-      [t('입력칸 검사 중'), ''];
+      file ? [t('입력칸 검사 중'), ''] : [t('AI 필터 중 · 파일 꺼짐'), ''];
     status(label, tone, () => {
       if (!ready) { if (!vault) notReady(); else toast(t('요청 감시 상태를 확인할 수 없습니다. 새로고침하세요.')); return; }
       const list = editors().filter((e) => inspect(textOf(e)).length);
       if (list.length) askSend(list.flatMap((e) => inspect(textOf(e))), list, null, true);
-      else toast(visible.length ? t('현재 입력한 글에서 개인정보를 찾지 못했습니다.') : t('입력칸을 찾지 못했습니다. 새로고침하고 다시 확인하세요.'));
+      else toast(visible.length ? (file ? t('현재 입력한 글에서 개인정보를 찾지 못했습니다.') : t('현재 입력한 글에서 개인정보를 찾지 못했습니다. 파일 검토는 꺼져 있습니다.')) : t('입력칸을 찾지 못했습니다. 새로고침하고 다시 확인하세요.'));
     });
   }
   if (window === top) {
@@ -307,79 +321,151 @@
   let typing;
   addEventListener('input', (event) => {
     if (passing || offSite()) return;
-    if (isFileInput(event.target)) { event.stopImmediatePropagation(); return; } // change에서 처리한다
+    if (isFileInput(event.target)) { if (fileOn()) event.stopImmediatePropagation(); return; } // change에서 처리한다
+    if (!aiOn()) return;
     const editor = editorOf(event.target); clearTimeout(typing);
     if (editor) typing = setTimeout(() => { remember(inspect(textOf(editor))); refresh(); }, 250);
   }, true);
 
   // ── 2. 붙여넣기·파일 ──
   const isFileInput = (e) => e instanceof HTMLInputElement && e.type === 'file';
-  let passing = false;
+  let passing = false, busyUpload = false;
   const pass = (target, event) => { passing = true; try { return target.dispatchEvent(event); } finally { passing = false; } };
   const carry = (files, text) => { const data = new DataTransfer(); if (text) data.setData('text/plain', text); for (const f of files) data.items.add(f); return data; };
-
+  const accepts = (input, file) => {
+    const raw = (input.accept || '').trim();
+    if (!raw) return true;
+    const ext = file.name.includes('.') ? '.' + file.name.split('.').pop().toLowerCase() : '';
+    const mime = (file.type || '').toLowerCase();
+    return raw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).some((rule) =>
+      rule === '*/*' || (rule.startsWith('.') ? ext === rule : rule.endsWith('/*') ? mime.startsWith(rule.slice(0, -1)) : mime === rule));
+  };
+  function chatFileInputs() {
+    const host = location.hostname;
+    if (host === 'claude.ai') {
+      return [...document.querySelectorAll('input#chat-input-file-upload-onpage[type="file"], input[type="file"][data-testid="file-upload"]')];
+    }
+    if (host === 'gemini.google.com') {
+      return [...document.querySelectorAll('uploader > input[type="file"].hidden-file-input, images-files-uploader input[type="file"].hidden-file-input, uploader input[type="file"].hidden-file-input')];
+    }
+    if (host === 'chatgpt.com' || host === 'chat.openai.com') {
+      const inForm = [...document.querySelectorAll('form input[type="file"]')];
+      return inForm.length ? inForm : [...document.querySelectorAll('input[type="file"].hidden')];
+    }
+    return [];
+  }
+  function pickUploadInput(files, preferred = null) {
+    const candidates = [...new Set([
+      ...(preferred?.isConnected && isFileInput(preferred) ? [preferred] : []),
+      ...chatFileInputs(),
+    ])].filter((el) => el.isConnected && !el.disabled);
+    if (!candidates.length) return null;
+    const score = (input) => {
+      let s = 0;
+      if (input === preferred) s += 100;
+      if (files.length <= 1 || input.multiple) s += 40;
+      if (!input.accept) s += 30;
+      const matched = files.filter((f) => accepts(input, f)).length;
+      s += matched === files.length ? 25 : matched * 5;
+      const mediaOnly = /^(?:image|video|audio)\//i.test(input.accept) && !input.accept.includes('.');
+      if (mediaOnly && !files.every((f) => /^(?:image|video|audio)\//i.test(f.type))) s -= 50;
+      if (input.parentElement?.tagName === 'UPLOADER') s += 10;
+      return s;
+    };
+    return candidates.sort((a, b) => score(b) - score(a))[0];
+  }
+  function deliverToInput(input, files) {
+    try { input.files = carry(files).files; }
+    catch { return false; }
+    pass(input, new Event('input', { bubbles: true, composed: true }));
+    pass(input, new Event('change', { bubbles: true }));
+    return true;
+  }
+  function finishDrag(target) {
+    const node = target instanceof EventTarget && (!(target instanceof Node) || target.isConnected) ? target : (document.body || document.documentElement);
+    if (!node) return;
+    pass(node, new DragEvent('dragleave', { bubbles: true, cancelable: true, composed: true }));
+    pass(node, new DragEvent('dragend', { bubbles: true, cancelable: true, composed: true }));
+  }
 
   // 원문에서 찾은 모든 결과로 업로드 여부를 판단한다. 화면 표시만 같은 값끼리 묶는다.
   async function mayUpload(files) {
-    const say = (more) => toast(t('파일을 이 PC 안에서 검사하고 있습니다.') + (more ? ` (${more})` : ''), true);
-    say();
-    await opening.catch(() => {}); if (!vault) await openVault().catch(() => {});
-    if (!vault) { notReady(); return false; }
-    const UNSURE = t('직접 확인');
-    const found = [], items = [], snapshot = generation, activeVault = vault, activeSettings = JSON.stringify(settings);
-    for (const file of files) {
-      const data = await readFile(file, say);
-      const inName = inspect(file.name.normalize('NFC').replaceAll('_', ' ')), inText = inspect(data.text);
-      for (const s of inName) found.push(s);
-      for (const s of inText) found.push(s);
-      items.push(...itemsOf(inName, (ui.english ? `File name: ${file.name}` : `파일 이름 ${file.name}`)));
-      const locate = globalThis.PromptShieldFiles.locator(data);
-      for (const item of itemsOf(inText, (group) => file.name + ' · ' + locate(group[0].start))) items.push(item);
-      if (data.notes.length) items.push({ kind: UNSURE, value: file.name, note: data.notes.join(', ') });
+    if (busyUpload || isOpen()) return false;
+    busyUpload = true;
+    try {
+      const say = (more) => toast(t('파일을 이 PC 안에서 검사하고 있습니다.') + (more ? ` (${more})` : ''), true);
+      say();
+      await opening.catch(() => {}); if (!vault) await openVault().catch(() => {});
+      if (!vault) { notReady(); return false; }
+      const UNSURE = t('직접 확인');
+      const found = [], items = [], snapshot = generation, activeVault = vault, activeSettings = JSON.stringify(settings);
+      for (const file of files) {
+        const data = await readFile(file, say);
+        const inName = inspect(file.name.normalize('NFC').replaceAll('_', ' ')), inText = inspect(data.text);
+        for (const s of inName) found.push(s);
+        for (const s of inText) found.push(s);
+        items.push(...itemsOf(inName, (ui.english ? `File name: ${file.name}` : `파일 이름 ${file.name}`)));
+        const locate = globalThis.PromptShieldFiles.locator(data);
+        for (const item of itemsOf(inText, (group) => file.name + ' · ' + locate(group[0].start))) items.push(item);
+        if (data.notes.length) items.push({ kind: UNSURE, value: file.name, note: data.notes.join(', ') });
+      }
+      record('files', [], files.length);
+      const stillValid = async () => {
+        checkRoute();
+        if (!vault) await openVault().catch(() => {});
+        return fileOn() && snapshot === generation && !!vault && JSON.stringify(settings) === activeSettings &&
+          (vault === activeVault || (JSON.stringify(vault.custom) === JSON.stringify(activeVault.custom) &&
+            [...activeVault.allow].every((v) => vault.allow.has(v))));
+      };
+      if (!await stillValid()) { toast(t('검사 조건이 바뀌었습니다. 파일을 다시 선택하세요.')); return false; }
+      if (!items.length) { toast(t('개인정보를 찾지 못했습니다. 파일을 올립니다.')); return true; }
+      if (found.length) record('blocked', found);
+      const unsure = items.some((i) => i.kind === UNSURE);
+      toast(t('검사를 마쳤습니다.'));
+      const answer = await ask({
+        title: found.length ? t('파일에 개인정보가 있어 올리지 않았습니다') : t('파일을 직접 확인해 주세요'),
+        text: t('파일은 고르는 순간 올라가므로 먼저 멈췄습니다.') + (found.length ? '' : t(' 읽은 글자에서는 개인정보를 찾지 못했습니다.')) + (unsure ? (policy(settings).strict ? t(' 엄격 모드에서는 읽지 못한 부분이 있으면 올릴 수 없습니다.') : t(' ‘직접 확인’ 파일은 눈으로 봐 주세요.')) : ''),
+        items, onIgnore: ignore,
+        actions: [{ id: 'cancel', label: t('올리지 않기'), main: true }, { id: 'export', label: t('사본 만들기 열기') }, ...(mayPass(settings, found, unsure) ? [{ id: 'send', label: found.length ? t('그대로 올리기') : t('확인했음, 올리기') }] : [])],
+      });
+      if (answer === 'export') await chrome.runtime.sendMessage({ type: 'filesPage' });
+      if (answer !== 'send' || !await stillValid() || !mayPass(settings, found, unsure)) return false;
+      approve(found);
+      return true;
+    } finally {
+      busyUpload = false;
     }
-    record('files', [], files.length);
-    const stillValid = async () => {
-      checkRoute();
-      if (!vault) await openVault().catch(() => {});
-      return snapshot === generation && !!vault && JSON.stringify(settings) === activeSettings &&
-        (vault === activeVault || (JSON.stringify(vault.custom) === JSON.stringify(activeVault.custom) &&
-          [...activeVault.allow].every((v) => vault.allow.has(v))));
-    };
-    if (!await stillValid()) { toast(t('검사 조건이 바뀌었습니다. 파일을 다시 선택하세요.')); return false; }
-    if (!items.length) { toast(t('개인정보를 찾지 못했습니다. 파일을 올립니다.')); return true; }
-    if (found.length) record('blocked', found);
-    const unsure = items.some((i) => i.kind === UNSURE);
-    toast(t('검사를 마쳤습니다.'));
-    const answer = await ask({
-      title: found.length ? t('파일에 개인정보가 있어 올리지 않았습니다') : t('파일을 직접 확인해 주세요'),
-      text: t('파일은 고르는 순간 올라가므로 먼저 멈췄습니다.') + (found.length ? '' : t(' 읽은 글자에서는 개인정보를 찾지 못했습니다.')) + (unsure ? (policy(settings).strict ? t(' 엄격 모드에서는 읽지 못한 부분이 있으면 올릴 수 없습니다.') : t(' ‘직접 확인’ 파일은 눈으로 봐 주세요.')) : ''),
-      items, onIgnore: ignore,
-      actions: [{ id: 'cancel', label: t('올리지 않기'), main: true }, { id: 'export', label: t('사본 만들기 열기') }, ...(mayPass(settings, found, unsure) ? [{ id: 'send', label: found.length ? t('그대로 올리기') : t('확인했음, 올리기') }] : [])],
-    });
-    if (answer === 'export') await chrome.runtime.sendMessage({ type: 'filesPage' });
-    if (answer !== 'send' || !await stillValid() || !mayPass(settings, found, unsure)) return false;
-    approve(found);
-    return true;
   }
 
   addEventListener('change', async (event) => {
     const input = event.target;
-    if (passing || offSite() || !isFileInput(input) || !input.files.length) return;
+    if (passing || !fileOn() || !isFileInput(input) || !input.files.length) return;
     event.stopImmediatePropagation();
-    const selected = input.files;
-    const ok = await mayUpload([...selected]);
-    if (selected !== input.files) return;
-    if (!ok) { input.value = ''; return; }
-    pass(input, new Event('input', { bubbles: true, composed: true })); pass(input, new Event('change', { bubbles: true }));
+    const selected = input.files, files = [...selected];
+    const ok = await mayUpload(files);
+    if (input.isConnected && input.files !== selected && input.files.length) return;
+    if (!ok) { if (input.isConnected && input.files === selected) input.value = ''; return; }
+    if (input.isConnected && input.files.length) {
+      pass(input, new Event('input', { bubbles: true, composed: true }));
+      pass(input, new Event('change', { bubbles: true }));
+      return;
+    }
+    const replacement = pickUploadInput(files);
+    if (replacement) deliverToInput(replacement, files);
   }, true);
 
   addEventListener('drop', async (event) => {
     const files = [...event.dataTransfer?.files ?? []];
-    if (passing || offSite() || !files.length) return;
+    if (passing || !fileOn() || !files.length) return;
     stop(event);
     const { clientX, clientY } = event, target = event.composedPath()[0];
-    if (await mayUpload(files)) pass(target, new DragEvent('drop', { bubbles: true, cancelable: true, composed: true, clientX, clientY, dataTransfer: carry(files) }));
-    else pass(target, new DragEvent('dragleave', { bubbles: true, cancelable: true, composed: true })); // 사이트의 '여기에 놓기' 표시를 거둔다
+    const hasChatInput = chatFileInputs().length > 0;
+    if (hasChatInput) finishDrag(target);
+    if (!await mayUpload(files)) { finishDrag(target); return; }
+    const input = pickUploadInput(files);
+    if (input && deliverToInput(input, files)) { finishDrag(target); return; }
+    const dropTarget = target instanceof EventTarget && (!(target instanceof Node) || target.isConnected) ? target : (document.body || document.documentElement);
+    if (dropTarget) pass(dropTarget, new DragEvent('drop', { bubbles: true, cancelable: true, composed: true, clientX, clientY, dataTransfer: carry(files) }));
   }, true);
 
   addEventListener('paste', async (event) => {
@@ -387,11 +473,17 @@
     const data = event.clipboardData, files = [...data?.files ?? []], text = data?.getData('text/plain') ?? '', target = event.composedPath()[0];
     // 파일을 복사하면 글자가 없거나 파일 이름만 글자로 함께 온다
     if (files.length && (!text.trim() || files.every((f) => text.includes(f.name)))) {
+      if (!fileOn()) return;
       stop(event);
-      if (await mayUpload(files)) pass(target, new ClipboardEvent('paste', { bubbles: true, cancelable: true, composed: true, clipboardData: carry(files, text) }));
+      if (await mayUpload(files)) {
+        const pasteTarget = target instanceof EventTarget && (!(target instanceof Node) || target.isConnected) ? target : (editors()[0] || document.activeElement || document.body);
+        if (pasteTarget) pass(pasteTarget, new ClipboardEvent('paste', { bubbles: true, cancelable: true, composed: true, clipboardData: carry(files, text) }));
+      }
       return;
     }
-    const found = text.length > LONG_PASTE || files.length ? inspect(text) : [];
+    if (files.length && !fileOn()) return;
+    if (!files.length && (!aiOn() || text.length <= LONG_PASTE)) return;
+    const found = aiOn() && (text.length > LONG_PASTE || files.length) ? inspect(text) : [];
     if (!found.length && !files.length) return;
     // 첨부로 바뀌거나 함께 복사된 그림(엑셀 표 등)이 올라가지 않도록 입력칸에 글자만 넣는다. 전송할 때 다시 검사한다.
     stop(event); remember(found);
@@ -419,7 +511,7 @@
   let lastNotice = 0;
   document.addEventListener('prompt-shield:out', (event) => {
     document.dispatchEvent(new CustomEvent('prompt-shield:ack'));
-    if (offSite()) return;
+    if (!aiOn()) return;
     const { prompt, query, bodies, unread } = JSON.parse(event.detail);
     if (!vault && prompt) { event.preventDefault(); notReady(); return; } // 다른 요청은 기본 규칙으로 아래에서 검사한다
     const unknown = prompt && unread && !alive(approved, UNREAD); // 질문인데 읽지 못하면 보내지 않는다
