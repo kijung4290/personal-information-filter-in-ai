@@ -4,7 +4,7 @@
   const CSS = `
     :host { all: initial; color-scheme: light dark; --ink: light-dark(#172d47,#eef5ff); --paper: light-dark(#fff,#172335); --sub: light-dark(#50647c,#c4d0de); --line: light-dark(#d9e3ef,#45556b); --tint: light-dark(#eff6ff,#203654); --blue: light-dark(#1d4ed8,#9ebeff); --good: light-dark(#087567,#8de2ce); --red: light-dark(#a32d39,#ffb8bc); }
     * { box-sizing:border-box; font:14px/1.55 Pretendard,"Malgun Gothic",system-ui,sans-serif; }
-    dialog,.toast,.badge { color:var(--ink); background:var(--paper); border:1px solid var(--line); box-shadow:0 15px 56px #06183b38; }
+    dialog,.toast,.dock { color:var(--ink); background:var(--paper); border:1px solid var(--line); box-shadow:0 15px 56px #06183b38; }
     dialog { width:min(680px,calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:0; border-radius:18px; }
     dialog::backdrop { background:#0c203c80; }
     header { padding:20px 24px 10px; }
@@ -40,9 +40,16 @@
     button.send { color:var(--red); margin-left:auto; }
     button.compact { font-size:12px; min-height:29px; padding:0 9px; color:var(--sub); }
     button:disabled { opacity:.5; cursor:default; }
-    .toast,.badge { position:fixed; inset:auto 18px 18px auto; margin:0; max-width:min(420px,90vw); padding:12px 16px; border-radius:12px; }
+    .toast { position:fixed; inset:auto 12px 60px auto; margin:0; max-width:min(420px,90vw); padding:12px 16px; border-radius:12px; }
     .toast button { margin-left:10px; }
-    .badge { inset:auto auto 12px 12px; z-index:2147483646; color:var(--good); font-size:12px; display:flex; align-items:center; gap:6px; min-height:32px; border-radius:18px; padding:4px 11px; box-shadow:0 2px 10px #06183b1a; }
+    .dock { position:fixed; z-index:2147483646; display:flex; align-items:center; width:max-content; max-width:calc(100vw - 24px); border-radius:18px; box-shadow:0 2px 10px #06183b1a; user-select:none; direction:ltr; }
+    .dock button { border:none; background:transparent; border-radius:18px; font-size:12px; min-height:32px; padding:4px 10px; }
+    .dock button:hover { background:var(--tint); }
+    .dock .options { color:var(--blue); white-space:nowrap; }
+    .dock::before { content:""; order:1; width:1px; height:16px; background:var(--line); }
+    .options { order:2; }
+    .badge { color:var(--good); display:flex; align-items:center; gap:5px; cursor:grab; touch-action:none; overflow-wrap:anywhere; }
+    .badge:active { cursor:grabbing; }
     .badge .shield { background:currentColor; width:19px; transform:scale(.82); }
     .warn { color:light-dark(#975600,#ffd388); }
     .danger { color:var(--red); }
@@ -66,15 +73,88 @@
     if (!host.isConnected) document.documentElement.append(host);
   }
 
+  let dock, options, position = 'br';
+  const corners = { br: [1, 1], bl: [0, 1], tr: [1, 0], tl: [0, 0] };
+  const clamp = n => Math.max(0, Math.min(1, n));
+
+  // 여백과 방패 크기를 뺀 이동 가능 영역의 비율로 저장해 창 크기와 문구가 바뀌어도 화면 안에 둔다.
+  function place(value) {
+    const [x, y] = Array.isArray(value) && value.length === 2 && value.every(Number.isFinite)
+      ? value.map(clamp) : Object.hasOwn(corners, value) ? corners[value] : corners.br;
+    dock.style.left = `calc(${x * 100}% + ${12 - 24 * x}px)`;
+    dock.style.top = `calc(${y * 100}% + ${12 - 24 * y}px)`;
+    dock.style.transform = `translate(${-100 * x}%, ${-100 * y}%)`;
+  }
+
+  function makeDock() {
+    badge = button('', () => {});
+    options = button('', async () => {
+      try {
+        if (await chrome.runtime.sendMessage({ type: 'openSettings' })) return;
+      } catch { /* 확장이 업데이트된 뒤에는 기존 탭에서 연결이 끊길 수 있다. */ }
+      toast(t('설정을 열 수 없습니다. 페이지를 새로고침하세요.'));
+    }, 'options');
+    dock = make('div', { className: 'dock' }, badge, options);
+    let drag, moved = false;
+    place(position);
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local' || !changes.badgePosition) return;
+      position = changes.badgePosition.newValue ?? 'br';
+      if (!drag) place(position);
+    });
+    chrome.storage.local.get('badgePosition').then(data => {
+      position = data.badgePosition ?? 'br';
+      if (!drag) place(position);
+    });
+
+    badge.onpointerdown = e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      moved = false;
+      const rect = dock.getBoundingClientRect();
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: rect.left, top: rect.top };
+      badge.setPointerCapture(e.pointerId);
+    };
+    badge.onpointermove = e => {
+      if (drag?.id !== e.pointerId) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!moved && Math.hypot(dx, dy) < 5) return;
+      moved = true;
+      const { clientWidth, clientHeight } = document.documentElement;
+      drag.value = [
+        clamp((drag.left + dx - 12) / Math.max(1, clientWidth - dock.offsetWidth - 24)),
+        clamp((drag.top + dy - 12) / Math.max(1, clientHeight - dock.offsetHeight - 24)),
+      ];
+      place(drag.value);
+    };
+    badge.onpointerup = async e => {
+      if (drag?.id !== e.pointerId) return;
+      const value = drag.value;
+      drag = null;
+      if (!value) return;
+      try { await chrome.storage.local.set({ badgePosition: value }); }
+      catch { place(position); toast(t('저장하지 못했습니다.')); }
+    };
+    badge.onlostpointercapture = badge.onpointercancel = e => {
+      if (drag?.id === e.pointerId) { drag = null; place(position); }
+    };
+    // 끌기를 끝낸 직후 브라우저가 발생시키는 클릭은 미리보기를 열지 않는다.
+    badge.addEventListener('click', e => {
+      if (moved && e.detail) { e.preventDefault(); e.stopImmediatePropagation(); }
+      moved = false;
+    }, true);
+  }
+
   function status(title, level, open) {
-    if (!title) { badge?.remove(); return; }
+    if (!title) { dock?.remove(); return; }
     mount();
-    badge ??= button('', () => {});
+    if (!dock) makeDock();
     badge.className = 'badge ' + level;
-    badge.title = t('Personal Information Filter in AI · 입력한 글 확인');
+    badge.title = t('클릭하여 검사 · 드래그하여 이동');
     badge.onclick = open;
+    const label = t('설정');
+    if (options.textContent !== label) options.textContent = label;
     if (badge.textContent !== title) badge.replaceChildren(icon(), title);
-    if (!badge.isConnected) root.append(badge);
+    if (!dock.isConnected) root.append(dock);
   }
 
   /** 선택한 항목을 바꾸면 두 문단에서 같은 지점을 표시한다. */

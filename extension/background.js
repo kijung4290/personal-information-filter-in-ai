@@ -124,6 +124,10 @@ let turn = Promise.resolve(); // 여러 탭이 한꺼번에 바꿔도 서로 덮
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id) return false;
   if (message?.type === 'sites') { resync().then(reply, () => reply(null)); return true; }
+  if (message?.type === 'openSettings') {
+    chrome.runtime.openOptionsPage().then(() => reply(true), () => reply(false));
+    return true;
+  }
   if (message?.type === 'filesPage') {
     chrome.tabs.create({ url: chrome.runtime.getURL('files.html') }).then(() => reply(true), () => reply(false));
     return true;

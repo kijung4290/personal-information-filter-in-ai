@@ -50,6 +50,44 @@ try {
   await until(() => shadow('this.querySelector(".badge")?.textContent === "입력칸 검사 중"'), '보호 표시');
   const setSize = (tab) => tab.call('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await setSize(page);
+  const shield = tab => tab.shadow('this.querySelector(".dock")?.getBoundingClientRect().toJSON()');
+  const corner = await shield(target);
+  assert.equal(corner.right, 1268);
+  assert.equal(corner.bottom, 788);
+  assert.equal(await shadow('this.querySelector(".options").textContent'), '설정');
+  const dragShield = async (x, y) => {
+    const rect = await shield(target);
+    for (const [type, px, py] of [['mousePressed', rect.x + 15, rect.y + 15], ['mouseMoved', x, y], ['mouseReleased', x, y]]) {
+      await page.call('Input.dispatchMouseEvent', { type, x: px, y: py, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+    }
+  };
+  await run('document.querySelector("textarea").value="test@example.com"');
+  await dragShield(315, 215);
+  await until(() => panel('document.querySelector("#badgePosition").value==="custom"'), '직접 이동한 위치 표시');
+  assert.ok(Math.abs((await shield(target)).x - 300) < 2);
+  assert.equal(await shadow('!!this.querySelector("dialog[open]")'), false);
+  const second = await mock('https://claude.ai/new');
+  await setSize(second.page);
+  await until(async () => Math.abs((await shield(second))?.x - 300) < 5, '새 탭에 저장 위치 복원');
+  await dragShield(1, 1);
+  await until(async () => (await shield(second))?.x === 12, '이동 범위와 열린 탭 동기화');
+  const choosePosition = value => panel(`document.querySelector("#badgePosition").value="${value}";document.querySelector("#badgePosition").dispatchEvent(new Event("change",{bubbles:true}))`);
+  await choosePosition('bl');
+  await until(async () => (await shield(target)).left === 12 && (await shield(target)).bottom === 788, '왼쪽 아래');
+  await choosePosition('tl');
+  await until(async () => (await shield(target)).left === 12 && (await shield(target)).top === 12, '왼쪽 위');
+  await choosePosition('tr');
+  await until(async () => (await shield(target)).right === 1268 && (await shield(target)).top === 12, '오른쪽 위');
+  await choosePosition('br');
+  await until(async () => (await shield(target)).bottom === 788, '기본 위치 복원');
+  await run('document.querySelector("textarea").value=""');
+  await page.call('Page.bringToFront');
+  const settingsActive = () => panel('chrome.tabs.query({active:true,currentWindow:true}).then(tabs => tabs[0]?.url === chrome.runtime.getURL("popup.html"))');
+  assert.equal(await settingsActive(), false);
+  const gear = await shadow('this.querySelector(".options").getBoundingClientRect().toJSON()');
+  await page.click(gear.x + 10, gear.y + 10);
+  await until(settingsActive, '방패에서 설정 탭 열기');
+  console.log('통과 기본 위치·드래그·화면 경계·설정 위치 복원·다른 탭 동기화');
   const text = '김민수 씨와 박민수 씨, 민수가 먼저 왔습니다. 치매 진단';
   await write(text); await open();
   assert.equal(await shadow('this.activeElement.textContent'), '돌아가서 고치기');

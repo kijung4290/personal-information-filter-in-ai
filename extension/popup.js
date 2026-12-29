@@ -2,7 +2,7 @@ const ui = globalThis.PromptShieldLocale, { t } = ui;
 const { TYPES, clean } = globalThis.PromptShieldDetector, { hasher } = globalThis.PromptShieldHash;
 const $ = (id) => document.getElementById(id);
 const { defaults, policy } = globalThis.PromptShieldReview;
-const settings = await chrome.storage.local.get(defaults);
+const settings = await chrome.storage.local.get({ ...defaults, badgePosition: 'br' });
 const renderPage = ui.bindPage();
 ui.set(settings.language);
 renderPage();
@@ -33,6 +33,24 @@ function drawSettings() {
     t('건강·수급 정보는 기본적으로 이름 등 식별 정보와 함께 있을 때 알립니다.');
 }
 drawSettings();
+
+function drawPosition(value) {
+  settings.badgePosition = value;
+  $('badgePosition').value = Array.isArray(value) ? 'custom' : value;
+}
+drawPosition(settings.badgePosition);
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.badgePosition) drawPosition(changes.badgePosition.newValue ?? 'br');
+});
+$('badgePosition').onchange = async event => {
+  try {
+    await chrome.storage.local.set({ badgePosition: event.target.value });
+    say(t('저장했습니다'));
+  } catch {
+    drawPosition(settings.badgePosition);
+    say(t('저장하지 못했습니다.'), true);
+  }
+};
 
 let timer;
 function say(text, bad = false) { $('saved').textContent = text; $('saved').className = bad ? 'bad' : ''; clearTimeout(timer); if (!bad) timer = setTimeout(() => { $('saved').textContent = ''; }, 2000); }

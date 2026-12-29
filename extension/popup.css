@@ -72,3 +72,8 @@ output { display:block; min-height:28px; padding:6px 0; color:var(--good); font-
 
 .panel header { flex-wrap:wrap; }
 #language { font:inherit; border:1px solid var(--line); border-radius:6px; padding:4px 6px; background:var(--paper); color:var(--ink); }
+
+.position-row { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; margin-top:12px; }
+.position-row label { font-weight:700; }
+.position-row small { color:var(--sub); font-size:13px; }
+#badgePosition { font-size:14px; padding:5px 8px; }
