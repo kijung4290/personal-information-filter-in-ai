@@ -8,7 +8,7 @@ Claude·ChatGPT·Gemini에 개인정보가 든 글이나 파일을 보내려 하
 
 AI가 "개인정보라 답할 수 없습니다"라고 거절해도 내용은 이미 서버로 전송된 뒤입니다. 그래서 전송되기 전에 내 PC에서 먼저 거릅니다. 다른 프로그램에 붙여넣어 검사받을 필요 없이, 평소 쓰던 화면에서 그대로 작동합니다.
 
-> **시험판(0.6.1)입니다.** 놓치는 경우가 있으니 [막지 못하는 것](#막지-못하는-것)과 [확인한 범위](#확인한-범위)를 먼저 읽고, 지어낸 이름과 번호로 시험해 본 뒤 쓰세요.
+> **시험판(0.6.2)입니다.** 놓치는 경우가 있으니 [막지 못하는 것](#막지-못하는-것)과 [확인한 범위](#확인한-범위)를 먼저 읽고, 지어낸 이름과 번호로 시험해 본 뒤 쓰세요.
 
 ![개인정보가 있어 전송을 멈춘 확인 창(시험용 화면, 지어낸 이름과 번호)](docs/dialog.png)
 
@@ -21,7 +21,7 @@ AI가 "개인정보라 답할 수 없습니다"라고 거절해도 내용은 이
 - **탐지 범위는 두 언어에서 같습니다.** 한국어 이름과 국내 번호 중심의 규칙을 사용합니다. 영어 이름이나 해외 주소·전화번호를 놓칠 수 있습니다. 반드시 가려야 할 표현은 **꼭 막을 말**에 추가하세요.
 - 크롬 확장 관리 화면의 이름은 두 언어에서 같고, 설명은 크롬 표시 언어를 따릅니다.
 
-## 0.6.1 주요 기능
+## 0.6.2 주요 기능
 
 기존 폴더를 옮겼다면 이전 확장을 끄고 새 경로에서 다시 로드하세요. 경로가 바뀌면 별도 확장으로 등록되어 설정을 다시 지정해야 할 수 있습니다.
 
@@ -34,7 +34,7 @@ AI가 "개인정보라 답할 수 없습니다"라고 거절해도 내용은 이
 [개인정보 처리 안내](docs/PRIVACY.md) · [제출 준비와 권한 설명](docs/STORE.md)
 
 ## 설치
-1. [GitHub 릴리스](https://github.com/kijung4290/personal-information-filter-in-ai/releases/latest)에서 **personal-information-filter-in-ai-0.6.1.zip**을 받아 계속 사용할 폴더에 압축을 풉니다.
+1. [GitHub 릴리스](https://github.com/kijung4290/personal-information-filter-in-ai/releases/latest)에서 **personal-information-filter-in-ai-0.6.2.zip**을 받아 계속 사용할 폴더에 압축을 풉니다.
 2. 크롬 주소창에 `chrome://extensions`를 입력하고 오른쪽 위 **개발자 모드**를 켭니다.
 3. **압축해제된 확장 프로그램을 로드합니다**를 누르고 **manifest.json이 바로 보이는 폴더**를 고릅니다. 소스 코드 ZIP을 받았다면 그 안의 `extension` 폴더입니다.
 4. 이미 열려 있던 Claude·ChatGPT·Gemini 탭을 새로고침합니다.
@@ -179,7 +179,7 @@ Personal Information Filter in AI is a beta Chrome extension that checks drafts 
 
 ### Install and choose a language
 
-1. In Chrome 130 or later, download **personal-information-filter-in-ai-0.6.1.zip** from [Releases](https://github.com/kijung4290/personal-information-filter-in-ai/releases/latest) and extract it to a permanent folder.
+1. In Chrome 130 or later, download **personal-information-filter-in-ai-0.6.2.zip** from [Releases](https://github.com/kijung4290/personal-information-filter-in-ai/releases/latest) and extract it to a permanent folder.
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`. For a source archive, select its `extension` subfolder.
 3. Reload open AI tabs. Open Personal Information Filter in AI from the Extensions menu and select **English** at the top. Korean is the initial setting. Chrome saves your preference locally. Reopen any existing file tools tab after switching.
 4. To update, replace the files in the same folder and click **Reload** on the extension card. Reload the AI tabs too.
@@ -195,6 +195,12 @@ Under **Protection**, choose **Standard**, **Social work** for additional case a
 - In the same chat tab, open **Restore & files**, paste the reply and choose **Preview**. Check the restored text before copying. Reloading, closing or changing chats clears the mapping. Switching languages keeps existing placeholders. Secrets and high-risk numbers cannot be restored.
 - Choose **Restore & files → Open file tools** to create a masked copy without uploading it. Check matches, unreadable sections and the preview before saving. Excel copies keep cell text only. PDF, HWP and image copies contain extracted text. Inspect the saved file before sharing it.
 - Checks can miss text in images, unsupported formats and requests after site changes. A clean scan does not guarantee privacy. **Stats** stores counts on this device when enabled. [Privacy details in Korean](docs/PRIVACY.md).
+
+## 문의 · Contact
+
+[GitHub](https://github.com/kijung4290/personal-information-filter-in-ai) · [parkjuim90@naver.com](mailto:parkjuim90@naver.com)
+
+오류를 알려 주실 때는 실제 개인정보 대신 가상의 예시를 사용해 주세요. Please use fictional data in bug reports.
 
 ## 개발
 | 파일 | 하는 일 |

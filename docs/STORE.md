@@ -1,5 +1,13 @@
 # 크롬 웹 스토어 제출 준비
 
+## 패키지 요약
+
+AI에 질문을 전송하기 전에 개인정보가 있는지 확인합니다. ChatGPT·Claude·Gemini에 입력한 글과 첨부 파일을 내 PC에서 검사하고, 이름·전화번호·이메일 등을 가릴 수 있습니다.
+
+Check for personal data before sending prompts to ChatGPT, Claude or Gemini. Mask names, phone numbers and emails on your device.
+
+[GitHub](https://github.com/kijung4290/personal-information-filter-in-ai) · [parkjuim90@naver.com](mailto:parkjuim90@naver.com)
+
 ## 등록 문구
 
 **Personal Information Filter in AI**는 AI에 글이나 문서를 보내기 전에 이름·연락처·식별번호 같은 개인정보를 PC에서 찾습니다. 가릴 항목을 선택한 뒤 바뀐 문장을 확인할 수 있습니다. 업무에 필요한 경우 확장 창에 답변을 붙여 넣고 원래 이름을 복원할 수 있습니다.

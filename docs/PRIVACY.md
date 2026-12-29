@@ -1,6 +1,6 @@
 # Personal Information Filter in AI 개인정보 처리 안내
 
-적용 버전 0.6.1 · 2026년 12월 29일
+적용 버전 0.6.2 · 2026년 12월 29일
 
 Personal Information Filter in AI는 사용자가 AI 사이트에 보내려는 글과 파일을 이 PC에서 검사하는 크롬 확장 프로그램입니다. 개발자가 운영하는 수집 서버나 외부 분석 도구가 없습니다. 다음 내용은 확장의 처리 범위에 해당합니다.
 
@@ -28,5 +28,7 @@ Personal Information Filter in AI는 사용자가 AI 사이트에 보내려는 �
 - 사용자가 저장한 사본과 클립보드에 복사한 글은 확장 바깥에서 관리됩니다. 복원한 개인정보가 클립보드 기록, 기기 간 동기화 또는 다운로드 폴더에 남을 수 있습니다. 복원이 끝나면 필요한 자료만 보관하고 나머지는 직접 지워 주세요.
 
 ## 문의
+
+[GitHub](https://github.com/kijung4290/personal-information-filter-in-ai) · [parkjuim90@naver.com](mailto:parkjuim90@naver.com)
 
 [프로젝트 이슈](https://github.com/kijung4290/personal-information-filter-in-ai/issues)에 버전과 재현 절차를 남겨 주세요. 실제 개인정보와 상담 문서, 원문이 보이는 화면 캡처는 올리지 마세요.

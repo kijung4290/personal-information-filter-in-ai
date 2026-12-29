@@ -3,6 +3,6 @@
     "message": "Personal Information Filter in AI"
   },
   "appDescription": {
-    "message": "AI에 글과 파일을 보내기 전에 개인정보를 찾아 가립니다. 대화별 가명 복원과 문서 사본 만들기를 이 PC에서 처리합니다."
+    "message": "AI에 질문을 전송하기 전에 개인정보가 있는지 확인합니다. ChatGPT·Claude·Gemini에 입력한 글과 첨부 파일을 내 PC에서 검사하고, 이름·전화번호·이메일 등을 가릴 수 있습니다."
   }
 }

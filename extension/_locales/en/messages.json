@@ -3,6 +3,6 @@
     "message": "Personal Information Filter in AI"
   },
   "appDescription": {
-    "message": "Check text and files for personal data before sending them to AI sites. Mask and restore placeholders locally."
+    "message": "Check for personal data before sending prompts to ChatGPT, Claude or Gemini. Mask names, phone numbers and emails on your device."
   }
 }
