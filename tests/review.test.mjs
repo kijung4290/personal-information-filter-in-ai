@@ -1,6 +1,7 @@
 // 로컬 검출·가명·파일 왕복 시험. 모두 가상 자료이다.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import '../extension/locale.js';
 import '../extension/detector.js';
 import '../extension/review.js';
 import '../extension/files.js';
@@ -79,3 +80,14 @@ assert.match(masked.text, /\[사례번호1\]\t\[민감정보1\]/);
 assert.doesNotMatch(masked.text, /김민수|010-|WJ-|치매/);
 if (process.argv[2]) fs.writeFileSync(process.argv[2], Buffer.from(await blob.arrayBuffer()));
 console.log('통과 CSV 수식·여러 줄, PDF 위치, 엑셀 여러 시트 저장 후 다시 읽기');
+
+const mixed = new Map();
+const korean = plan(find('first@example.com'));
+rememberTags(korean.changes, mixed);
+globalThis.PromptShieldLocale.set('en');
+const english = plan(find('second@example.com'), korean.book);
+rememberTags(english.changes, mixed);
+globalThis.PromptShieldLocale.set('ko');
+assert.deepEqual(restore('[이메일1] [Email2] [Email3]', mixed),
+  { result: 'first@example.com second@example.com [Email3]', count: 2 });
+console.log('통과 언어 변경 전후의 가명을 함께 복원');

@@ -13,7 +13,8 @@ output.parent.mkdir(exist_ok=True)
 paths = subprocess.check_output(["git", "ls-files", "-z", "--", "extension"], cwd=root)
 files = sorted(Path(s.decode("utf-8")).relative_to("extension").as_posix()
                for s in paths.split(b"\0") if s)
-required = {"manifest.json", "files.html", "file-page.js", "export.js",
+required = {"_locales/ko/messages.json", "_locales/en/messages.json", "locale.js",
+            "manifest.json", "files.html", "file-page.js", "export.js",
             "popup.js", "popup.css", "files.css", "reader.html", "reader.js",
             manifest["background"]["service_worker"], manifest["action"]["default_popup"],
             *manifest["icons"].values()}

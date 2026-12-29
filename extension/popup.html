@@ -6,9 +6,13 @@
   <title>프롬프트 쉴드 설정</title>
   <link rel="stylesheet" href="popup.css">
 </head>
-<body>
+<body class="panel">
   <main>
-    <header><img src="icons/48.png" alt="" width="34" height="34"><h1>프롬프트 쉴드</h1><span id="version"></span></header>
+    <header><img src="icons/48.png" alt="" width="34" height="34"><h1>프롬프트 쉴드</h1>
+      <select id="language" aria-label="언어 / Language" disabled>
+        <option value="ko" lang="ko">한국어</option>
+        <option value="en" lang="en">English</option>
+      </select><span id="version"></span></header>
     <div id="state" role="status">현재 탭을 확인하고 있습니다.</div>
     <nav aria-label="기능">
       <button data-view="home" aria-pressed="true">보호 설정</button><button data-view="work">복원·파일</button><button data-view="sites">사이트</button><button data-view="stats">통계</button>
@@ -77,6 +81,7 @@
     </section>
     <output id="saved" role="status"></output>
   </main>
+  <script src="locale.js"></script>
   <script src="detector.js"></script>
   <script src="review.js"></script>
   <script src="hash.js"></script>

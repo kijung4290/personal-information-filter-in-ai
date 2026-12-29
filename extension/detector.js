@@ -276,13 +276,19 @@
     const word = clean(item.value);
     return item.type === 'name' && word.length === 2 ? indexFor(book).given.get(word) ?? [] : [];
   }
+  const englishTags = {
+    rrn: 'ResidentID', card: 'Card', id: 'ID', secret: 'Secret', caseId: 'CaseID', careId: 'CareID',
+    custom: 'Term', email: 'Email', phone: 'Phone', biz: 'BusinessID', account: 'Account',
+    address: 'Address', birth: 'BirthDate', name: 'Name', sensitive: 'Sensitive',
+  };
   function tagFor(item, book) {
     const choices = choicesFor(item, book);
     if (choices.length === 1) return choices[0].tag;
     const key = keyOf(item);
     if (!book.has(key)) {
       const index = indexFor(book), { type } = item;
-      const tag = `[${TYPES[type].tag}${(index.counts.get(type) || 0) + 1}]`;
+      const prefix = globalThis.PromptShieldLocale?.english ? englishTags[type] : TYPES[type].tag;
+      const tag = `[${prefix}${(index.counts.get(type) || 0) + 1}]`;
       book.set(key, tag); index.record(key, tag); index.size = book.size;
     }
     return book.get(key);

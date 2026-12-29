@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import '../extension/locale.js';
 import '../extension/detector.js';
 import '../extension/hash.js';
 const { detect, tagFor } = globalThis.PromptShieldDetector;

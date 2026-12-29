@@ -1,6 +1,7 @@
 // 전송 막이 본체(격리된 세계). 전송 버튼·엔터, 붙여넣기, 파일, 나가는 요청을 검사한다.
 // 입력한 글과 찾은 값은 이 탭의 메모리에만 두고 저장하지 않는다. 등록한 말은 background.js가 암호화해 둔다.
 (() => {
+  const ui = globalThis.PromptShieldLocale, { t } = ui;
   const { TYPES, detect, tagFor, clean } = globalThis.PromptShieldDetector;
   const { readFile } = globalThis.PromptShieldFiles;
   const { hasher } = globalThis.PromptShieldHash;
@@ -10,7 +11,7 @@
   const EDITOR = 'textarea, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]';
   const SEND = /send|submit|save|\bask\b|\brun\b|보내기|전송|제출|저장|질문하기|실행/i, NOT_SEND = /stop|cancel|feedback|중지|중단|취소|닫기/i;
   const LONG_PASTE = 1000;     // 이보다 긴 글은 사이트가 첨부 파일로 바꿔 바로 올릴 수 있다
-  const APPROVED_FOR = 60_000; // '그대로 보내기'가 유효한 시간
+  const APPROVED_FOR = 60_000; // t('그대로 보내기')가 유효한 시간
   const REMEMBER_FOR = 5_000;  // 보낸 직후 입력칸이 비워져도 기억하는 시간
 
   // 설정을 읽기 전에는 모두 검사하는 기본값으로 움직인다.
@@ -19,7 +20,7 @@
   const connected = () => !!vault && loaded && !!chrome.runtime?.id &&
     !document.dispatchEvent(new CustomEvent('prompt-shield:probe', { cancelable: true }));
   const prefs = chrome.storage.local.get(defaults).then((s) => {
-    settings = s; loaded = true; cache.clear(); refresh();
+    settings = s; ui.set(s.language); loaded = true; cache.clear(); refresh();
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
@@ -28,6 +29,7 @@
       settings[k] = changes[k].newValue ?? defaults[k]; dirty = true;
     }
     if (!dirty && !changes.vault) return;
+    ui.set(settings.language);
     if (changes.disabledSites) clearSession();
     cache.clear(); approved.clear(); if (dirty) closeDialog();
     if (changes.vault) { vault = null; openVault().catch(() => {}); }
@@ -39,7 +41,7 @@
   async function openVault() {
     await prefs;
     const answer = await chrome.runtime.sendMessage({ type: 'open' });
-    if (!answer?.secret) throw new Error('등록한 말을 읽지 못함');
+    if (!answer?.secret) throw new Error(t('등록한 말을 읽지 못함'));
     hash = hasher(answer.secret); vault = { custom: answer.custom, allow: new Set(answer.allow) }; cache.clear();
     refresh(); return answer;
   }
@@ -47,10 +49,10 @@
     for (const pause of [200, 800, 2000]) { try { return await openVault(); } catch { await new Promise((r) => setTimeout(r, pause)); } }
     return openVault();
   })();
-  opening.then(({ lost }) => { if (lost) toast('저장해 둔 ‘꼭 막을 말’을 읽을 수 없어 비웠습니다. 설정에서 다시 등록해 주세요.'); }, () => {});
+  opening.then(({ lost }) => { if (lost) toast(t('저장해 둔 ‘꼭 막을 말’을 읽을 수 없어 비웠습니다. 설정에서 다시 등록해 주세요.')); }, () => {});
   const allowed = (value) => settings.mode !== 'strict' && vault.allow.size > 0 && vault.allow.has(hash(value));
   /** 막았다고 알리고, 다음번에는 되도록 다시 읽어 본다. */
-  function notReady() { toast('등록한 말을 아직 읽지 못해 막았습니다. 잠시 뒤 다시 해 보세요. 계속되면 프롬프트 쉴드 설정을 열어 주세요.'); openVault().catch(() => {}); }
+  function notReady() { toast(t('등록한 말을 아직 읽지 못해 막았습니다. 잠시 뒤 다시 해 보세요. 계속되면 프롬프트 쉴드 설정을 열어 주세요.')); openVault().catch(() => {}); }
 
   const approved = new Map(), recent = new Map(), cache = new Map(), restored = new Map();
   let tags = new Map(), generation = 0, route = location.pathname + location.search + location.hash, sentAt = 0;
@@ -114,7 +116,7 @@
       const where = typeof note === 'function' ? note(group) : note;
       const required = !mayPass(settings, group);
       return {
-        type, value, kind: TYPES[type].label, note: [where, group.length > 1 && `${group.length}번`].filter(Boolean).join(' · '),
+        type, value, kind: t(TYPES[type].label), note: [where, group.length > 1 && (ui.english ? `×${group.length}` : `${group.length}번`)].filter(Boolean).join(' · '),
         ignorable: !required && type !== 'custom', required, changes: preview ? group : null,
       };
     });
@@ -199,7 +201,7 @@
   }
   function press(editor, button) {
     const target = button?.isConnected ? button : sendButtonFor(editor);
-    if (target) target.click(); else { editor?.focus(); toast('전송을 한 번 더 눌러 주세요.'); }
+    if (target) target.click(); else { editor?.focus(); toast(t('전송을 한 번 더 눌러 주세요.')); }
   }
   let holding = false;
   /** 페이지가 열리자마자 전송하면 등록한 말을 읽을 때까지 기다렸다가 검사하고 이어서 보낸다. */
@@ -209,7 +211,7 @@
     await opening.catch(() => {}); if (!vault) await openVault().catch(() => {});
     holding = false;
     if (!vault) { notReady(); return; }
-    if (list.map(textOf).join('\n') !== before) { toast('기다리는 동안 글이 바뀌어 보내지 않았습니다. 다시 전송해 주세요.'); return; }
+    if (list.map(textOf).join('\n') !== before) { toast(t('기다리는 동안 글이 바뀌어 보내지 않았습니다. 다시 전송해 주세요.')); return; }
     if (!check(list, button)) press(list[0], button);
   }
 
@@ -228,33 +230,33 @@
       rememberTags(result.changes, restored); record('mask');
     };
     const answer = await ask({
-      title: manual ? '보내기 전에 가릴 내용을 확인하세요' : '개인정보가 들어 있어 전송을 멈췄습니다',
-      text: '선택한 항목만 가립니다. 적용한 뒤 글을 확인하고 직접 전송하세요.' + (!mayPass(settings, found) ? ' 필수 항목은 가리거나 지워야 합니다.' : ''),
+      title: manual ? t('보내기 전에 가릴 내용을 확인하세요') : t('개인정보가 들어 있어 전송을 멈췄습니다'),
+      text: t('선택한 항목만 가립니다. 적용한 뒤 글을 확인하고 직접 전송하세요.') + (!mayPass(settings, found) ? t(' 필수 항목은 가리거나 지워야 합니다.') : ''),
       items: itemsOf(result.changes, '', true), onIgnore: ignore, reviews,
       onCopy: async () => {
-        if (!unchanged()) throw new Error('입력 내용 변경');
+        if (!unchanged()) throw new Error(t('입력 내용 변경'));
         await navigator.clipboard.writeText(reviews.map((r) => replace(r.text, r.changes)).join('\n'));
         if (session === generation) save();
       },
-      actions: [{ id: 'cancel', label: '돌아가서 고치기' }, { id: 'mask', label: '가린 글로 바꾸기', main: true }, ...(!manual && mayPass(settings, found) ? [{ id: 'send', label: '그대로 보내기' }] : [])],
+      actions: [{ id: 'cancel', label: t('돌아가서 고치기') }, { id: 'mask', label: t('가린 글로 바꾸기'), main: true }, ...(!manual && mayPass(settings, found) ? [{ id: 'send', label: t('그대로 보내기') }] : [])],
     });
     const [editor] = list;
     if (answer === 'cancel') { editor?.focus(); return; }
-    if (!unchanged()) { toast('입력 내용이 바뀌어 중단했습니다. 다시 확인하세요.'); return; }
+    if (!unchanged()) { toast(t('입력 내용이 바뀌어 중단했습니다. 다시 확인하세요.')); return; }
     if (answer === 'mask') {
-      if (!result.changes.some((s) => s.use)) { toast('가릴 항목이 선택되지 않았습니다.'); return; }
+      if (!result.changes.some((s) => s.use)) { toast(t('가릴 항목이 선택되지 않았습니다.')); return; }
       for (const review of reviews) {
         if (session !== generation || !await applyReview(review)) {
-          toast('다 바꾸지 못했습니다. 남은 개인정보를 직접 고쳐 주세요.'); return;
+          toast(t('다 바꾸지 못했습니다. 남은 개인정보를 직접 고쳐 주세요.')); return;
         }
       }
       if (generation !== session) return;
       save(); refresh();
       const left = reviews.some((r) => inspect(textOf(r.editor)).length);
-      toast(left ? '일부만 바꿨습니다. 나머지는 직접 고쳐 주세요.' : '가린 글로 바꿨습니다. 확인하고 다시 전송하세요.', false, async () => {
+      toast(left ? t('일부만 바꿨습니다. 나머지는 직접 고쳐 주세요.') : t('가린 글로 바꿨습니다. 확인하고 다시 전송하세요.'), false, async () => {
         checkRoute();
-        for (const r of reviews) if (session !== generation || !await applyReview(r, true)) { toast('내용이 바뀌어 되돌리지 못했습니다.'); return; }
-        refresh(); toast('원문으로 되돌렸습니다.');
+        for (const r of reviews) if (session !== generation || !await applyReview(r, true)) { toast(t('내용이 바뀌어 되돌리지 못했습니다.')); return; }
+        refresh(); toast(t('원문으로 되돌렸습니다.'));
       });
     }
     if (answer === 'send' && vault && mayPass(settings, found)) { approve(found); press(editor, button); }
@@ -280,21 +282,21 @@
     checkRoute();
     if (!settings.showBadge) { status(''); return; }
     if (offSite()) {
-      status('보호 꺼짐', 'idle', () => toast('설정의 사이트 탭에서 이 사이트의 보호를 켤 수 있습니다.')); return;
+      status(t('보호 꺼짐'), 'idle', () => toast(t('설정의 사이트 탭에서 이 사이트의 보호를 켤 수 있습니다.'))); return;
     }
     const visible = editors();
     const blocked = visible.flatMap((e) => inspect(textOf(e)));
     const ready = connected();
     const limited = !mayPass(settings, blocked);
-    const [label, tone] = !ready ? ['보호 확인 필요', 'idle'] :
-      !visible.length ? ['입력칸 확인 필요', 'idle'] :
-      blocked.length ? [`${limited ? '전송 제한' : '개인정보'} ${blocked.length}건`, limited ? 'danger' : 'warn'] :
-      ['입력칸 검사 중', ''];
+    const [label, tone] = !ready ? [t('보호 확인 필요'), 'idle'] :
+      !visible.length ? [t('입력칸 확인 필요'), 'idle'] :
+      blocked.length ? [(ui.english ? `${limited ? 'Restricted' : 'Matches'}: ${blocked.length}` : `${limited ? '전송 제한' : '개인정보'} ${blocked.length}건`), limited ? 'danger' : 'warn'] :
+      [t('입력칸 검사 중'), ''];
     status(label, tone, () => {
-      if (!ready) { if (!vault) notReady(); else toast('요청 감시 상태를 확인할 수 없습니다. 새로고침하세요.'); return; }
+      if (!ready) { if (!vault) notReady(); else toast(t('요청 감시 상태를 확인할 수 없습니다. 새로고침하세요.')); return; }
       const list = editors().filter((e) => inspect(textOf(e)).length);
       if (list.length) askSend(list.flatMap((e) => inspect(textOf(e))), list, null, true);
-      else toast(visible.length ? '현재 입력한 글에서 개인정보를 찾지 못했습니다.' : '입력칸을 찾지 못했습니다. 새로고침하고 다시 확인하세요.');
+      else toast(visible.length ? t('현재 입력한 글에서 개인정보를 찾지 못했습니다.') : t('입력칸을 찾지 못했습니다. 새로고침하고 다시 확인하세요.'));
     });
   }
   if (window === top) {
@@ -316,20 +318,21 @@
   const pass = (target, event) => { passing = true; try { return target.dispatchEvent(event); } finally { passing = false; } };
   const carry = (files, text) => { const data = new DataTransfer(); if (text) data.setData('text/plain', text); for (const f of files) data.items.add(f); return data; };
 
-  const UNSURE = '직접 확인';
+
   // 원문에서 찾은 모든 결과로 업로드 여부를 판단한다. 화면 표시만 같은 값끼리 묶는다.
   async function mayUpload(files) {
-    const say = (more) => toast('파일을 이 PC 안에서 검사하고 있습니다.' + (more ? ` (${more})` : ''), true);
+    const say = (more) => toast(t('파일을 이 PC 안에서 검사하고 있습니다.') + (more ? ` (${more})` : ''), true);
     say();
     await opening.catch(() => {}); if (!vault) await openVault().catch(() => {});
     if (!vault) { notReady(); return false; }
+    const UNSURE = t('직접 확인');
     const found = [], items = [], snapshot = generation, activeVault = vault, activeSettings = JSON.stringify(settings);
     for (const file of files) {
       const data = await readFile(file, say);
       const inName = inspect(file.name.normalize('NFC').replaceAll('_', ' ')), inText = inspect(data.text);
       for (const s of inName) found.push(s);
       for (const s of inText) found.push(s);
-      items.push(...itemsOf(inName, `파일 이름 ${file.name}`));
+      items.push(...itemsOf(inName, (ui.english ? `File name: ${file.name}` : `파일 이름 ${file.name}`)));
       const locate = globalThis.PromptShieldFiles.locator(data);
       for (const item of itemsOf(inText, (group) => file.name + ' · ' + locate(group[0].start))) items.push(item);
       if (data.notes.length) items.push({ kind: UNSURE, value: file.name, note: data.notes.join(', ') });
@@ -342,16 +345,16 @@
         (vault === activeVault || (JSON.stringify(vault.custom) === JSON.stringify(activeVault.custom) &&
           [...activeVault.allow].every((v) => vault.allow.has(v))));
     };
-    if (!await stillValid()) { toast('검사 조건이 바뀌었습니다. 파일을 다시 선택하세요.'); return false; }
-    if (!items.length) { toast('개인정보를 찾지 못했습니다. 파일을 올립니다.'); return true; }
+    if (!await stillValid()) { toast(t('검사 조건이 바뀌었습니다. 파일을 다시 선택하세요.')); return false; }
+    if (!items.length) { toast(t('개인정보를 찾지 못했습니다. 파일을 올립니다.')); return true; }
     if (found.length) record('blocked', found);
     const unsure = items.some((i) => i.kind === UNSURE);
-    toast('검사를 마쳤습니다.');
+    toast(t('검사를 마쳤습니다.'));
     const answer = await ask({
-      title: found.length ? '파일에 개인정보가 있어 올리지 않았습니다' : '파일을 직접 확인해 주세요',
-      text: '파일은 고르는 순간 올라가므로 먼저 멈췄습니다.' + (found.length ? '' : ' 읽은 글자에서는 개인정보를 찾지 못했습니다.') + (unsure ? (policy(settings).strict ? ' 엄격 모드에서는 읽지 못한 부분이 있으면 올릴 수 없습니다.' : ' ‘직접 확인’ 파일은 눈으로 봐 주세요.') : ''),
+      title: found.length ? t('파일에 개인정보가 있어 올리지 않았습니다') : t('파일을 직접 확인해 주세요'),
+      text: t('파일은 고르는 순간 올라가므로 먼저 멈췄습니다.') + (found.length ? '' : t(' 읽은 글자에서는 개인정보를 찾지 못했습니다.')) + (unsure ? (policy(settings).strict ? t(' 엄격 모드에서는 읽지 못한 부분이 있으면 올릴 수 없습니다.') : t(' ‘직접 확인’ 파일은 눈으로 봐 주세요.')) : ''),
       items, onIgnore: ignore,
-      actions: [{ id: 'cancel', label: '올리지 않기', main: true }, { id: 'export', label: '사본 만들기 열기' }, ...(mayPass(settings, found, unsure) ? [{ id: 'send', label: found.length ? '그대로 올리기' : '확인했음, 올리기' }] : [])],
+      actions: [{ id: 'cancel', label: t('올리지 않기'), main: true }, { id: 'export', label: t('사본 만들기 열기') }, ...(mayPass(settings, found, unsure) ? [{ id: 'send', label: found.length ? t('그대로 올리기') : t('확인했음, 올리기') }] : [])],
     });
     if (answer === 'export') await chrome.runtime.sendMessage({ type: 'filesPage' });
     if (answer !== 'send' || !await stillValid() || !mayPass(settings, found, unsure)) return false;
@@ -393,10 +396,10 @@
     // 첨부로 바뀌거나 함께 복사된 그림(엑셀 표 등)이 올라가지 않도록 입력칸에 글자만 넣는다. 전송할 때 다시 검사한다.
     stop(event); remember(found);
     const editor = editorOf(target) ?? editors()[0];
-    if (!editor) { toast('입력칸을 누른 뒤 붙여 넣어 주세요.'); return; }
+    if (!editor) { toast(t('입력칸을 누른 뒤 붙여 넣어 주세요.')); return; }
     if (!editor.contains(document.activeElement)) editor.focus();
     document.execCommand('insertText', false, text);
-    toast(found.length ? '개인정보가 있어 첨부로 올리지 않고 입력칸에만 넣었습니다. 전송할 때 확인합니다.' : '글자만 넣었습니다. 그림이 필요하면 그림만 따로 붙여 넣어 주세요.');
+    toast(found.length ? t('개인정보가 있어 첨부로 올리지 않고 입력칸에만 넣었습니다. 전송할 때 확인합니다.') : t('글자만 넣었습니다. 그림이 필요하면 그림만 따로 붙여 넣어 주세요.'));
   }, true);
 
   // ── 3. 나가는 요청(network.js가 보내기 직전에 물어본다) ──
@@ -434,17 +437,17 @@
     event.preventDefault();
     if (isOpen()) return;
     if (found.length || unknown) askPrompt(found, unknown);
-    else if (Date.now() - lastNotice > 15_000) { lastNotice = Date.now(); toast('입력 중인 개인정보를 사이트가 미리 보내려 해서 막았습니다.'); }
+    else if (Date.now() - lastNotice > 15_000) { lastNotice = Date.now(); toast(t('입력 중인 개인정보를 사이트가 미리 보내려 해서 막았습니다.')); }
   });
 
   async function askPrompt(found, unknown) {
     if (found.length) record('blocked', found);
     const answer = await ask({
-      title: found.length ? '개인정보가 든 요청을 막았습니다' : '검사할 수 없는 요청을 막았습니다',
-      text: (found.length ? '사이트가 보내려던 내용에 개인정보가 있어' : '사이트가 질문을 읽을 수 없는 형식으로 보내려 해서') + ' 나가기 직전에 막았습니다. 오류 표시가 보일 수 있습니다.',
-      items: [...itemsOf(found), ...(unknown ? [{ kind: '검사 못 함', value: '질문 본문' }] : [])], onIgnore: ignore,
-      actions: [{ id: 'cancel', label: '닫기', main: true }, ...(mayPass(settings, found, unknown) && policy(settings).allowSend ? [{ id: 'send', label: '1분 동안 허용' }] : [])],
+      title: found.length ? t('개인정보가 든 요청을 막았습니다') : t('검사할 수 없는 요청을 막았습니다'),
+      text: (found.length ? t('사이트가 보내려던 내용에 개인정보가 있어') : t('사이트가 질문을 읽을 수 없는 형식으로 보내려 해서')) + t(' 나가기 직전에 막았습니다. 오류 표시가 보일 수 있습니다.'),
+      items: [...itemsOf(found), ...(unknown ? [{ kind: t('검사 못 함'), value: t('질문 본문') }] : [])], onIgnore: ignore,
+      actions: [{ id: 'cancel', label: t('닫기'), main: true }, ...(mayPass(settings, found, unknown) && policy(settings).allowSend ? [{ id: 'send', label: t('1분 동안 허용') }] : [])],
     });
-    if (answer === 'send') { approve(found); if (unknown) approved.set(UNREAD, Date.now() + APPROVED_FOR); toast('1분 안에 다시 전송하세요.'); }
+    if (answer === 'send') { approve(found); if (unknown) approved.set(UNREAD, Date.now() + APPROVED_FOR); toast(t('1분 안에 다시 전송하세요.')); }
   }
 })();

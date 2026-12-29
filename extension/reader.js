@@ -1,3 +1,5 @@
+import './locale.js';
+const ui = globalThis.PromptShieldLocale, { t } = ui;
 // 파일을 읽는 방. 보이지 않는 확장 내부 페이지에서 PDF와 사진의 글자를 꺼낸다.
 // 외부 라이브러리는 여기서만 쓴다. manifest.json의 보안 정책 때문에 이 페이지는 확장 안의 파일 말고는 어디에도 접속할 수 없다.
 import * as pdfjs from './vendor/pdf/pdf.min.mjs';
@@ -53,9 +55,9 @@ async function readPicture(blob) {
   if (Math.max(width, height) < 80 || Math.min(width, height) < 10) return { text: '', notes: [] }; // 아이콘·구분선
   // 긴 대화 캡처는 통째로 줄이면 글자가 뭉개지므로, 조금씩 겹치게 잘라 읽는다
   const long = Math.max(width, height), short = Math.min(width, height), part = long > ENOUGH && long > short * 2 ? Math.round(short * 1.6) : long;
-  const texts = [], began = performance.now(), notes = [GUESSED];
+  const texts = [], began = performance.now(), notes = [t(GUESSED)];
   for (let at = 0; at < long; at += Math.round(part * 0.9)) {
-    if (performance.now() - began > SCAN_TIME) { notes.push(`긴 사진의 앞쪽 ${Math.round((at / long) * 100)}%만 봄`); break; }
+    if (performance.now() - began > SCAN_TIME) { notes.push((ui.english ? `Only the first ${Math.round((at / long) * 100)}% of the image was scanned` : `긴 사진의 앞쪽 ${Math.round((at / long) * 100)}%만 봄`)); break; }
     const size = Math.min(part, long - at);
     texts.push(await recognize(height >= width ? prepare(bitmap, width, size, 0, at) : prepare(bitmap, size, height, at, 0)));
     if (at + size >= long) break;
@@ -107,24 +109,25 @@ async function readPdf(blob, progress) {
       // 그림이 있거나, 글자가 없는데 무언가 그려진 쪽(글자를 선으로 바꾼 PDF)은 눈으로 보듯 읽는다
       const { picture, painted } = await drawings(page, seen), blank = painted > (text.trim() ? 150 : 0) && text.trim().length < 20;
       if (blank || broken || picture) scans.push({ page, first: blank || broken }); else page.cleanup();
-      if (n % 20 === 0) progress(`${n}/${pages}쪽`);
+      if (n % 20 === 0) progress((ui.english ? `Page ${n}/${pages}` : `${n}/${pages}쪽`));
     }
     // 글자를 못 읽은 쪽부터 보고, 정해 둔 시간이 지나면 남은 쪽은 사용자에게 알린다
     scans.sort((a, b) => b.first - a.first); const began = performance.now(); let looked = 0;
     for (const { page } of scans) {
       if (performance.now() - began > SCAN_TIME) break;
-      progress(`사진이 있는 쪽 ${++looked}/${scans.length}`);
+      looked++;
+      progress(ui.english ? `Image page ${looked}/${scans.length}` : `사진이 있는 쪽 ${looked}/${scans.length}`);
       const size = page.getViewport({ scale: 1 }), viewport = page.getViewport({ scale: ENOUGH / Math.max(size.width, size.height) });
       const canvas = document.createElement('canvas'); canvas.width = viewport.width; canvas.height = viewport.height;
       await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport, intent: 'print' }).promise; // 화면용은 보이지 않는 창에서 끝나지 않는다
       texts[page.pageNumber - 1].text += '\n' + await recognize(prepare(canvas, canvas.width, canvas.height)); page.cleanup();
     }
-    if (scans.length) notes.push(GUESSED);
-    if ((await pdf.getMetadata().catch(() => null))?.info?.IsXFAPresent) notes.push('특수 서식(XFA)에 입력한 내용은 읽지 못함');
+    if (scans.length) notes.push(t(GUESSED));
+    if ((await pdf.getMetadata().catch(() => null))?.info?.IsXFAPresent) notes.push(t('특수 서식(XFA)에 입력한 내용은 읽지 못함'));
     const inside = Object.keys(await pdf.getAttachments().catch(() => null) ?? {}).length;
-    if (inside) notes.push(`PDF에 첨부된 파일 ${inside}개는 읽지 못함`);
-    if (scans.length > looked) notes.push(`사진이 있는 ${scans.length}쪽 중 ${looked}쪽만 봄`);
-    if (pdf.numPages > MAX_PAGES) notes.push(`${pdf.numPages}쪽 중 ${MAX_PAGES}쪽만 봄`);
+    if (inside) notes.push((ui.english ? `PDF attachments skipped: ${inside}` : `PDF에 첨부된 파일 ${inside}개는 읽지 못함`));
+    if (scans.length > looked) notes.push((ui.english ? `Image pages scanned: ${looked}/${scans.length}` : `사진이 있는 ${scans.length}쪽 중 ${looked}쪽만 봄`));
+    if (pdf.numPages > MAX_PAGES) notes.push((ui.english ? `Pages scanned: ${MAX_PAGES}/${pdf.numPages}` : `${pdf.numPages}쪽 중 ${MAX_PAGES}쪽만 봄`));
     let text = '';
     const locations = texts.map((part) => {
       const start = text.length;
@@ -139,10 +142,11 @@ async function readPdf(blob, progress) {
 let turn = Promise.resolve();
 addEventListener('message', ({ data, ports: [port] }) => {
   if (data !== 'prompt-shield' || !port) return;
-  port.onmessage = ({ data: { id, kind, blob } }) => {
+  port.onmessage = ({ data: { id, kind, blob, language } }) => {
     turn = turn.then(async () => {
+      ui.set(language);
       try { port.postMessage({ id, ...await (kind === 'pdf' ? readPdf : readPicture)(blob, (progress) => port.postMessage({ id, progress })) }); }
-      catch (e) { port.postMessage({ id, text: '', notes: [e?.name === 'PasswordException' ? '암호가 걸려 읽지 못함' : '내용을 읽지 못함'] }); }
+      catch (e) { port.postMessage({ id, text: '', notes: [e?.name === 'PasswordException' ? t('암호가 걸려 읽지 못함') : t('내용을 읽지 못함')] }); }
     });
   };
   port.postMessage({ ready: true });

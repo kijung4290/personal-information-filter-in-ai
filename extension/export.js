@@ -1,5 +1,6 @@
 // 원본 압축 파일의 메타데이터, 그림, 숨겨진 수식 등을 복사하지 않고 가린 글자로만 새 문서를 구성한다.
 (() => {
+  const ui = globalThis.PromptShieldLocale, { t } = ui;
   const { columnName } = globalThis.PromptShieldFiles;
   const { replace, plan } = globalThis.PromptShieldReview;
   const { detect } = globalThis.PromptShieldDetector;
@@ -21,7 +22,7 @@
       const v = new DataView(new ArrayBuffer(n));
       v.setUint32(0, signature, true); return v;
     };
-    if (entries.length >= 65535) throw new Error('시트가 너무 많습니다.');
+    if (entries.length >= 65535) throw new Error(t('시트가 너무 많습니다.'));
     for (const [path, xml] of entries) {
       const name = encoder.encode(path), data = encoder.encode(xml), crc = checksum(data);
       const local = header(30, 0x04034b50), dir = header(46, 0x02014b50);
@@ -51,19 +52,19 @@
     grids.forEach((grid, i) => {
       const id = i + 1, path = `worksheets/sheet${id}.xml`;
       const rows = grid.map(({ number, cells }) => {
-        if (number > 1048576 || !Number.isInteger(number) || number < 1) throw new Error('시트 행 범위를 확인하세요.');
+        if (number > 1048576 || !Number.isInteger(number) || number < 1) throw new Error(t('시트 행 범위를 확인하세요.'));
         const columns = cells.map((value, col) => {
-          if (value.length > 32767) throw new Error('너무 긴 셀이 있습니다. 텍스트로 저장하세요.');
+          if (value.length > 32767) throw new Error(t('너무 긴 셀이 있습니다. 텍스트로 저장하세요.'));
           return value ? `<c r="${columnName(col)}${number}" t="inlineStr"><is><t xml:space="preserve">${escape(value)}</t></is></c>` : '';
         }).join('');
         return `<row r="${number}">${columns}</row>`;
       }).join('');
       entries.push(['xl/' + path, `<worksheet xmlns="${main}"><sheetData>${rows}</sheetData></worksheet>`]);
-      sheets.push(`<sheet name="시트${id}" sheetId="${id}" r:id="rId${id}"/>`);
+      sheets.push(`<sheet name="${ui.english ? 'Sheet' : '시트'}${id}" sheetId="${id}" r:id="rId${id}"/>`);
       links.push(`<Relationship Id="rId${id}" Type="${rel}/worksheet" Target="${path}"/>`);
       parts.push(`<Override PartName="/xl/${path}" ContentType="${mime}worksheet+xml"/>`);
     });
-    if (!sheets.length) throw new Error('읽을 수 있는 시트가 없습니다.');
+    if (!sheets.length) throw new Error(t('읽을 수 있는 시트가 없습니다.'));
     return zip([
       ['[Content_Types].xml', `<Types xmlns="${pkg}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${mime}sheet.main+xml"/>${parts.join('')}</Types>`],
       ['_rels/.rels', `<Relationships xmlns="${pkg}/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
@@ -91,7 +92,7 @@
         if (c === '\r' && source[i + 1] === '\n') i++;
       } else field += c;
     }
-    if (quoted) throw new Error('따옴표가 닫히지 않았습니다. 텍스트로 저장하세요.');
+    if (quoted) throw new Error(t('따옴표가 닫히지 않았습니다. 텍스트로 저장하세요.'));
     if (field || !/[\r\n]$/.test(source)) flush();
     return out;
   }
@@ -116,7 +117,7 @@
     return { text, grids, changes, remaining };
   }
   function build(result, format) {
-    if (result.remaining.length) throw new Error('검출된 값이 남아 있습니다. 원본을 확인하세요.');
+    if (result.remaining.length) throw new Error(t('검출된 값이 남아 있습니다. 원본을 확인하세요.'));
     if (format === 'xlsx') return workbook(result.grids);
     const text = format === 'txt' ? result.text : csv(result.text, format === 'csv' ? ',' : '\t');
     return new Blob(['\uFEFF', text], { type: 'text/plain;charset=utf-8' });

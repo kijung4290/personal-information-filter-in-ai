@@ -1,5 +1,6 @@
 // 페이지에 검사 결과가 보이지 않도록 닫힌 shadow DOM 안에서만 그린다.
 (() => {
+  const ui = globalThis.PromptShieldLocale, { t } = ui;
   const CSS = `
     :host { all: initial; color-scheme: light dark; --ink: light-dark(#172d47,#eef5ff); --paper: light-dark(#fff,#172335); --sub: light-dark(#50647c,#c4d0de); --line: light-dark(#d9e3ef,#45556b); --tint: light-dark(#eff6ff,#203654); --blue: light-dark(#1d4ed8,#9ebeff); --good: light-dark(#087567,#8de2ce); --red: light-dark(#a32d39,#ffb8bc); }
     * { box-sizing:border-box; font:14px/1.55 Pretendard,"Malgun Gothic",system-ui,sans-serif; }
@@ -61,6 +62,7 @@
       root = host.attachShadow({ mode: 'closed' });
       const sheet = new CSSStyleSheet(); sheet.replaceSync(CSS); root.adoptedStyleSheets = [sheet];
     }
+    host.lang = ui.language;
     if (!host.isConnected) document.documentElement.append(host);
   }
 
@@ -69,7 +71,7 @@
     mount();
     badge ??= button('', () => {});
     badge.className = 'badge ' + level;
-    badge.title = '프롬프트 쉴드 · 입력한 글 확인';
+    badge.title = t('프롬프트 쉴드 · 입력한 글 확인');
     badge.onclick = open;
     if (badge.textContent !== title) badge.replaceChildren(icon(), title);
     if (!badge.isConnected) root.append(badge);
@@ -77,7 +79,7 @@
 
   /** 선택한 항목을 바꾸면 두 문단에서 같은 지점을 표시한다. */
   function comparison(reviews, container) {
-    const panes = ['원문', '가린 글'].map((title) => {
+    const panes = [t('원문'), t('가린 글')].map((title) => {
       const body = make('pre');
       container.append(make('div', { className: 'pane' }, make('strong', { textContent: title }), body));
       return body;
@@ -126,45 +128,45 @@
         if (item.note) value.append(make('small', { textContent: ' · ' + item.note }));
         label.append(value);
         for (const s of item.changes ?? []) if (s.choices.length) {
-          const select = make('select', { title: '같은 이름을 구분해 주세요' });
-          select.setAttribute('aria-label', '같은 이름 구분');
-          select.append(new Option('별도 인물로 가리기 ' + s.separate, s.separate));
+          const select = make('select', { title: t('같은 이름을 구분해 주세요') });
+          select.setAttribute('aria-label', t('같은 이름 구분'));
+          select.append(new Option(t('별도 인물로 가리기 ') + s.separate, s.separate));
           for (const c of s.choices) select.append(new Option(c.value + ' ' + c.tag, c.tag));
           select.onchange = () => { s.tag = select.value; render(); };
           line.append(select);
         }
         if (item.ignorable) {
-          const ignore = button('개인정보 아님', async () => {
+          const ignore = button(t('개인정보 아님'), async () => {
             ignore.disabled = true;
             const ok = await onIgnore(item);
             finish('cancel');
-            toast(ok ? '예외로 등록했습니다. 전송하지 않았습니다.' : '예외를 저장하지 못했습니다. 전송하지 않았습니다.');
+            toast(ok ? t('예외로 등록했습니다. 전송하지 않았습니다.') : t('예외를 저장하지 못했습니다. 전송하지 않았습니다.'));
           }, 'compact');
-          ignore.title = '앞으로 이 값은 검사하지 않고, 지금은 전송하지 않습니다';
+          ignore.title = t('앞으로 이 값은 검사하지 않고, 지금은 전송하지 않습니다');
           line.append(ignore);
         }
         return line;
       }
       for (const [kind, entries] of sections) {
-        const section = make('details', { open: true }, make('summary', { textContent: `${kind} · ${entries.length}개` }));
+        const section = make('details', { open: true }, make('summary', { textContent: (ui.english ? `${kind} · ${entries.length}` : `${kind} · ${entries.length}개`) }));
         let shown = 0;
-        const more = button('더 보기', () => show(), 'compact');
+        const more = button(t('더 보기'), () => show(), 'compact');
         function show() {
           more.remove();
           for (const item of entries.slice(shown, shown + 100)) section.append(row(item));
           shown += 100;
-          if (shown < entries.length) { more.textContent = `100개씩 더 보기 (${entries.length - shown}개 남음)`; section.append(more); }
+          if (shown < entries.length) { more.textContent = (ui.english ? `Show 100 more (${entries.length - shown} left)` : `100개씩 더 보기 (${entries.length - shown}개 남음)`); section.append(more); }
         }
         show(); groups.append(section);
       }
       const buttons = actions.map((a) => button(a.label, () => finish(a.id), a.main ? 'main' : a.id));
-      if (onCopy) buttons.splice(1, 0, button('가린 글 복사', async (event) => {
+      if (onCopy) buttons.splice(1, 0, button(t('가린 글 복사'), async (event) => {
         const b = event.currentTarget;
-        try { await onCopy(); b.textContent = '복사 완료'; } catch { b.textContent = '복사 실패'; }
+        try { await onCopy(); b.textContent = t('복사 완료'); } catch { b.textContent = t('복사 실패'); }
       }));
       const body = make('div', { className: 'body' }, groups);
       if (reviews) { body.append(previews); render(); }
-      dialog.append(make('header', {}, make('div', { className: 'strap' }, icon(), '프롬프트 쉴드'),
+      dialog.append(make('header', {}, make('div', { className: 'strap' }, icon(), t('프롬프트 쉴드')),
         make('h2', { textContent: title, id: 'title' }), make('p', { textContent: text })), body, make('footer', {}, ...buttons));
       dialog.setAttribute('aria-labelledby', 'title');
       dialog.addEventListener('cancel', () => finish('cancel'));
@@ -176,7 +178,7 @@
   function toast(message, stay = false, undo) {
     mount(); clearTimeout(timer); root.querySelector('.toast')?.remove();
     const box = make('div', { className: 'toast', textContent: message, popover: 'manual' });
-    if (undo) box.append(button('되돌리기', () => { box.remove(); undo(); }, 'compact'));
+    if (undo) box.append(button(t('되돌리기'), () => { box.remove(); undo(); }, 'compact'));
     box.setAttribute('role', 'status'); root.append(box); box.showPopover();
     if (!stay) timer = setTimeout(() => box.remove(), undo ? 12000 : 6000);
   }

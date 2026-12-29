@@ -1,4 +1,4 @@
-main { width:920px; padding:30px 24px; }
+main { width:920px; max-width:100vw; padding:30px 24px; }
 h2 { font-size:26px; letter-spacing:-.04em; }
 p,label { font-size:14px; }
 .pick { display:flex; gap:10px; align-items:center; background:var(--tint); padding:16px; border-radius:12px; flex-wrap:wrap; }

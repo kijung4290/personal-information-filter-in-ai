@@ -139,6 +139,29 @@ try {
   assert.deepEqual(files.errors, []);
   console.log('통과 확장 전용 창에서 CSV 미리보기와 사본 다운로드');
 
+  // 새 언어로 바꿔도 열린 대화의 보호와 복원 기능이 유지되어야 한다.
+  const changeLanguage = (value) => panel(`document.querySelector('#language').value='${value}'; document.querySelector('#language').dispatchEvent(new Event('change', {bubbles:true}))`);
+  await changeLanguage('en');
+  await until(() => panel('document.documentElement.lang === "en"'), '영어 설정');
+  assert.equal(await panel('document.querySelector("h1").textContent'), 'Prompt Shield');
+  await until(() => panel('document.querySelector("#availability").textContent.match(/[a-z]/) !== null'), '영어 복원 안내');
+  assert.doesNotMatch(await panel('document.querySelector("main").textContent.replace("한국어","")'), /[가-힣]/);
+  await write('test@example.com');
+  await open();
+  assert.match(await shadow('this.querySelector("dialog").textContent'), /Sending paused/);
+  await press('Apply masks');
+  await until(() => run('document.querySelector("textarea").value.includes("[Email1]")'), '영문 가림');
+  const englishFiles = await browser.open(`chrome-extension://${id}/files.html`);
+  await until(() => englishFiles.run('document.documentElement.lang === "en"'), '영어 파일 창');
+  await choose(englishFiles, 'sample.txt', 'test@example.com');
+  await until(() => englishFiles.run('document.querySelector("#preview").textContent.includes("[Email1]")'), '영문 파일 가림');
+  assert.match(await englishFiles.run('document.querySelector("#locations").textContent'), /Line 1 · Email/);
+  await popup.call('Page.reload');
+  await until(() => panel('document.documentElement.lang === "en" && !document.querySelector("#language").disabled').catch(() => false), '영어 유지');
+  await changeLanguage('ko');
+  await until(() => panel('document.querySelector("h1").textContent === "프롬프트 쉴드"'), '한국어 복귀');
+  console.log('통과 언어 저장·열린 탭 전환·영어 경고와 파일 가림·한국어 복귀');
+
   // 권한이 이미 주어진 경우를 임시 프로필의 시험용 복사본에서 검증한다.
   const copy = path.join(root, 'optional'); fs.cpSync(here, copy, { recursive: true });
   const file = path.join(copy, 'manifest.json'), manifest = JSON.parse(fs.readFileSync(file));

@@ -1,7 +1,7 @@
 // 화면·첨부파일·설정 창에서 동일한 검사 기준을 쓴다.
 (() => {
   const { TYPES, tagFor, choicesFor, keyOf, clean } = globalThis.PromptShieldDetector;
-  const defaults = { mode: 'normal', off: [], allowSend: true, sensitiveAlone: false, showBadge: true, countStats: true, disabledSites: [] };
+  const defaults = { language: 'ko', mode: 'normal', off: [], allowSend: true, sensitiveAlone: false, showBadge: true, countStats: true, disabledSites: [] };
   function policy(prefs) {
     const strict = prefs.mode === 'strict', welfare = strict || prefs.mode === 'welfare';
     return {
@@ -52,7 +52,7 @@
   }
   function restore(text, values) {
     let count = 0;
-    const result = text.replace(/\[[가-힣]+\d+\]/g, (token) => {
+    const result = text.replace(/\[[가-힣A-Za-z]+\d+\]/g, (token) => {
       if (!values.has(token)) return token;
       count++;
       return values.get(token);

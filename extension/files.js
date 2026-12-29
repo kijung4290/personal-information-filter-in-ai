@@ -1,6 +1,7 @@
 // 첨부 파일에서 글자를 꺼낸다. 모두 이 PC의 메모리 안에서만 처리한다. PDF와 사진은 외부 접속이 막힌 reader.html에 맡긴다.
 // 읽지 못한 것은 '없음'으로 넘기지 않고 알려서, 사용자가 직접 확인하게 한다.
 (() => {
+  const ui = globalThis.PromptShieldLocale, { t } = ui;
   const TEXT = /\.(?:txt|csv|tsv|md|markdown|json|jsonl|xml|html?|ya?ml|log|ini|sql|srt|vtt|svg|py|js|mjs|ts|tsx|jsx|css|java|c|cpp|cs|go|rb|php|sh|ps1|gs)$/i;
   const PARTS = {
     docx: /^word\/(?:document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$/,
@@ -25,7 +26,7 @@
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      if ((size += value.length) > MAX) { reader.cancel(); throw new Error('너무 큼'); }
+      if ((size += value.length) > MAX) { reader.cancel(); throw new Error(t('너무 큼')); }
       chunks.push(value);
     }
     return new Uint8Array(await new Blob(chunks).arrayBuffer());
@@ -35,25 +36,25 @@
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     let end = bytes.length - 22;
     while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
-    if (end < 0) throw new Error('ZIP이 아님');
+    if (end < 0) throw new Error(t('ZIP이 아님'));
     const count = view.getUint16(end + 10, true), parts = [], pictures = []; let bad = 0;
     let at = view.getUint32(end + 16, true);
     for (let i = 0; i < count; i++) {
-      if (view.getUint32(at, true) !== 0x02014b50) throw new Error('ZIP 목록이 손상됨');
+      if (view.getUint32(at, true) !== 0x02014b50) throw new Error(t('ZIP 목록이 손상됨'));
       const flags = view.getUint16(at + 8, true), method = view.getUint16(at + 10, true), size = view.getUint32(at + 20, true);
       const nameLength = view.getUint16(at + 28, true), local = view.getUint32(at + 42, true);
       const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength));
       at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
       const picture = ATTACHED.test(name);
       if (!picture && !wanted.test(name)) continue;
-      if (flags & 1 || (method !== 0 && method !== 8)) throw new Error('암호가 걸렸거나 모르는 압축 방식');
+      if (flags & 1 || (method !== 0 && method !== 8)) throw new Error(t('암호가 걸렸거나 모르는 압축 방식'));
       const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
       const data = bytes.subarray(start, start + size);
       // 하나를 풀지 못해도 나머지는 검사한다
       const content = method ? await inflate(data).catch(() => null) : data;
       if (picture) pictures.push({ name, content }); else if (content) parts.push({ name, xml: new TextDecoder().decode(content) }); else bad++;
     }
-    if (!parts.length) throw new Error('본문이 없음');
+    if (!parts.length) throw new Error(t('본문이 없음'));
     return { parts, pictures, bad };
   }
 
@@ -83,7 +84,7 @@
         const cells = [];
         for (const [, attributes, body = ''] of row.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
           const at = column(attributes.match(/\br="([A-Z]+)/)?.[1] ?? ''), value = xmlText(body.match(/<(?:v|is)\b[^>]*>([\s\S]*?)<\/(?:v|is)>/)?.[1] ?? '');
-          if (at >= 16384) throw new Error('엑셀 열 범위를 넘었습니다.');
+          if (at >= 16384) throw new Error(t('엑셀 열 범위를 넘었습니다.'));
           cells[at < 0 ? cells.length : at] = (/t="s"/.test(attributes) ? shared[value] ?? '' : value).replace(/\s+/g, ' ').trim();
         }
         const line = Array.from(cells, (c) => c ?? '').join('\t').normalize('NFC');
@@ -100,13 +101,13 @@
   /** 옛 한글 문서(HWP 5)를 담는 상자(OLE)를 열어 이름별 내용을 돌려준다. */
   function openOle(bytes) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), u32 = (at) => view.getUint32(at, true);
-    if (u32(0) !== 0xE011CFD0) throw new Error('OLE가 아님');
+    if (u32(0) !== 0xE011CFD0) throw new Error(t('OLE가 아님'));
     const size = 1 << view.getUint16(30, true), mini = 1 << view.getUint16(32, true), per = size / 4, NONE = 0xFFFFFFFC;
     const place = (sector) => (sector + 1) * size;
     const tables = []; for (let i = 0; i < 109; i++) if (u32(76 + i * 4) < NONE) tables.push(u32(76 + i * 4));
     for (let next = u32(68), left = u32(72); next < NONE && left-- > 0; next = u32(place(next) + size - 4)) for (let i = 0; i < per - 1; i++) { const s = u32(place(next) + i * 4); if (s < NONE) tables.push(s); }
     const after = (sector) => u32(place(tables[Math.floor(sector / per)]) + (sector % per) * 4);
-    const chain = (start) => { const out = []; for (let s = start; s < NONE; s = after(s)) { if (out.push(bytes.subarray(place(s), place(s) + size)) > bytes.length / size) throw new Error('고리'); } return join(out); };
+    const chain = (start) => { const out = []; for (let s = start; s < NONE; s = after(s)) { if (out.push(bytes.subarray(place(s), place(s) + size)) > bytes.length / size) throw new Error(t('고리')); } return join(out); };
     const join = (list) => { const out = new Uint8Array(list.reduce((n, b) => n + b.length, 0)); let at = 0; for (const b of list) { out.set(b, at); at += b.length; } return out; };
     const folder = chain(u32(48)), dir = new DataView(folder.buffer), miniTable = u32(60) < NONE ? new DataView(chain(u32(60)).buffer) : null;
     const entry = (i) => { const at = i * 128, length = dir.getUint16(at + 64, true); return { name: new TextDecoder('utf-16le').decode(folder.subarray(at, at + Math.max(length - 2, 0))), type: folder[at + 66], left: dir.getUint32(at + 68, true), right: dir.getUint32(at + 72, true), child: dir.getUint32(at + 76, true), start: dir.getUint32(at + 116, true), size: dir.getUint32(at + 120, true) }; };
@@ -126,9 +127,9 @@
 
   async function readHwp(bytes) {
     const files = openOle(bytes), head = files.get('FileHeader')?.();
-    if (!head || !new TextDecoder().decode(head.subarray(0, 17)).startsWith('HWP Document File')) throw new Error('HWP가 아님');
+    if (!head || !new TextDecoder().decode(head.subarray(0, 17)).startsWith('HWP Document File')) throw new Error(t('HWP가 아님'));
     const flags = head[36]; // 1: 압축, 2: 암호, 4: 배포용(본문이 암호화됨)
-    if (flags & 6) return { text: '', pictures: [], notes: [flags & 2 ? '암호가 걸려 읽지 못함' : '배포용 문서라 읽지 못함'] };
+    if (flags & 6) return { text: '', pictures: [], notes: [flags & 2 ? t('암호가 걸려 읽지 못함') : t('배포용 문서라 읽지 못함')] };
     const open = async (get) => (flags & 1 ? inflate(get()) : get()), lines = [], pictures = [];
     for (const [name, get] of files) {
       if (name.startsWith('BinData/')) { pictures.push({ name, content: await open(get).catch(() => { try { return get(); } catch { return null; } }) }); continue; }
@@ -148,7 +149,7 @@
         at += length;
       }
     }
-    if (!lines.length) throw new Error('본문이 없음');
+    if (!lines.length) throw new Error(t('본문이 없음'));
     return { text: lines.join('\n'), pictures, notes: [] };
   }
 
@@ -162,7 +163,7 @@
       host.style.display = 'none'; frame.src = chrome.runtime.getURL('reader.html');
       frame.onload = () => frame.contentWindow.postMessage('prompt-shield', '*', [port2]); // 통로만 건네고 파일은 통로로만 보낸다
       port1.onmessage = ({ data }) => { data.ready ? resolve({ port: port1, host }) : waiting.get(data.id)?.(data); };
-      setTimeout(() => { reject(new Error('방을 열지 못함')); }, WAIT_ROOM);
+      setTimeout(() => { reject(new Error(t('방을 열지 못함'))); }, WAIT_ROOM);
       host.attachShadow({ mode: 'closed' }).append(frame); document.documentElement.append(host);
     }).catch((e) => { room = null; throw e; });
   }
@@ -172,20 +173,20 @@
     const { port } = await openRoom(), id = ++count;
     return new Promise((resolve) => {
       const done = (answer) => { clearTimeout(timer); waiting.delete(id); resolve(answer); };
-      const timer = setTimeout(() => { done({ text: '', notes: ['시간이 너무 걸려 읽지 못함'] }); closeRoom(); }, WAIT_FILE);
+      const timer = setTimeout(() => { done({ text: '', notes: [t('시간이 너무 걸려 읽지 못함')] }); closeRoom(); }, WAIT_FILE);
       waiting.set(id, (data) => { data.progress ? progress(data.progress) : done(data); });
-      port.postMessage({ id, kind, blob });
+      port.postMessage({ id, kind, blob, language: ui.language });
     });
   }
 
   async function readPictures(pictures, progress) {
     const list = pictures.filter((p) => p.content && PICTURE.test(p.name)).sort((a, b) => b.content.length - a.content.length), look = list.slice(0, MAX_PICTURES), texts = [], notes = new Set();
     for (const [i, { content }] of look.entries()) {
-      progress(`문서 안 그림 ${i + 1}/${look.length}`);
+      progress((ui.english ? `Embedded image ${i + 1}/${look.length}` : `문서 안 그림 ${i + 1}/${look.length}`));
       const answer = await askRoom('picture', new Blob([content]), progress); texts.push(answer.text); answer.notes.forEach((n) => notes.add(n));
     }
     const missed = pictures.length - look.length;
-    return { text: texts.join('\n'), notes: [...notes, ...(missed ? [`문서 안에 붙은 그림·개체 ${missed}개는 읽지 못함`] : [])] };
+    return { text: texts.join('\n'), notes: [...notes, ...(missed ? [(ui.english ? `Unreadable embedded images or objects: ${missed}` : `문서 안에 붙은 그림·개체 ${missed}개는 읽지 못함`)] : [])] };
   }
 
   /**
@@ -194,14 +195,14 @@
    */
   async function readFile(file, progress = () => {}) {
     try {
-      if (file.size > MAX) return { text: '', notes: ['파일이 커서 읽지 못함'] };
+      if (file.size > MAX) return { text: '', notes: [t('파일이 커서 읽지 못함')] };
       const kind = file.name.split('.').pop().toLowerCase(), bytes = async () => new Uint8Array(await file.arrayBuffer());
       const nfc = ({ text, notes }) => ({ text: text.normalize('NFC'), notes });
       if (PARTS[kind] || kind === 'hwp') {
         let text, pictures, notes = [], grid;
         if (kind === 'hwp') ({ text, pictures, notes } = await readHwp(await bytes()));
-        else { const opened = await unzip(await bytes(), PARTS[kind]); pictures = opened.pictures; if (opened.bad) notes = ['일부 내용을 읽지 못함']; text = kind === 'xlsx' ? (grid = sheets(opened.parts)).text : opened.parts.map((p) => xmlText(p.xml)).join('\n'); }
-        const seen = pictures.length ? await readPictures(pictures, progress).catch(() => ({ text: '', notes: ['문서 안에 붙은 그림·개체를 읽지 못함'] })) : { text: '', notes: [] };
+        else { const opened = await unzip(await bytes(), PARTS[kind]); pictures = opened.pictures; if (opened.bad) notes = [t('일부 내용을 읽지 못함')]; text = kind === 'xlsx' ? (grid = sheets(opened.parts)).text : opened.parts.map((p) => xmlText(p.xml)).join('\n'); }
+        const seen = pictures.length ? await readPictures(pictures, progress).catch(() => ({ text: '', notes: [t('문서 안에 붙은 그림·개체를 읽지 못함')] })) : { text: '', notes: [] };
         return { ...grid, ...nfc({ text: text + '\n' + seen.text, notes: [...notes, ...seen.notes] }) };
       }
       if (kind === 'pdf') return await askRoom('pdf', file, progress);
@@ -209,7 +210,7 @@
       // RTF는 한글이 코드로 적혀 있어 그대로 읽으면 놓친다
       if (kind !== 'rtf' && (TEXT.test(file.name) || file.type.startsWith('text/'))) return { ...nfc({ text: decode(await bytes()), notes: [] }), kind };
     } catch { /* 읽지 못한 파일로 본다 */ }
-    return { text: '', notes: ['내용을 읽지 못함'] };
+    return { text: '', notes: [t('내용을 읽지 못함')] };
   }
 
   function columnName(n) {
@@ -230,12 +231,12 @@
     return (at) => {
       const r = locations[previous(locations, at, (l) => l.start)];
       if (r && at < r.end) {
-        if (r.page) return r.page + '쪽';
+        if (r.page) return ui.english ? 'Page ' + r.page : r.page + '쪽';
         return r.sheet + ' ' + columnName(text.slice(r.start, at).split('\t').length - 1) + r.number;
       }
       const n = previous(lines, at, (l) => l);
       if (kind === 'tsv') return columnName(text.slice(lines[n], at).split('\t').length - 1) + (n + 1);
-      return (n + 1) + '행';
+      return ui.english ? 'Line ' + (n + 1) : (n + 1) + '행';
     };
   }
   globalThis.PromptShieldFiles = { readFile, locator, columnName };

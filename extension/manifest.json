@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "프롬프트 쉴드",
-  "version": "0.5.0",
-  "description": "AI에 글과 파일을 보내기 전에 개인정보를 찾아 가립니다. 대화별 가명 복원과 문서 사본 만들기를 이 PC에서 처리합니다.",
+  "default_locale": "ko",
+  "name": "__MSG_appName__",
+  "version": "0.6.0",
+  "description": "__MSG_appDescription__",
   "minimum_chrome_version": "130",
   "permissions": [
     "storage",
@@ -36,6 +37,7 @@
         "https://gemini.google.com/*"
       ],
       "js": [
+        "locale.js",
         "detector.js",
         "review.js",
         "hash.js",
@@ -54,7 +56,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "프롬프트 쉴드",
+    "default_title": "__MSG_appName__",
     "default_icon": {
       "16": "icons/16.png",
       "48": "icons/48.png",

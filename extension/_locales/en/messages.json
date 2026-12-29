@@ -1,0 +1,8 @@
+{
+  "appName": {
+    "message": "Prompt Shield"
+  },
+  "appDescription": {
+    "message": "Check text and files for personal data before sending them to AI sites. Mask and restore placeholders locally."
+  }
+}
